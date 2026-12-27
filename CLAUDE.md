@@ -21,7 +21,7 @@ An earlier `arcade_games.html` (a monolithic Breakout/Missile/Snake/Tetris/Invad
 
 Planned-but-unbuilt work lives in its own `docs/*-plan.md` file. **[docs/pre-release-plan.md](docs/pre-release-plan.md) is open** (Bulkhead still to build; landscape deleted in v51, Choke Point’s gradual unlock in v52, Airburst in v53, Shield Wall in v56). A plan file is deleted once the work ships and its reasoning moves to DECISIONS.md, so if one exists it is live.
 
-This is a solo, part-time project with potentially long gaps (weeks or months) between sessions. Read **[STATUS.md](STATUS.md)** first — it's the current "what's playable / what's next" snapshot, kept fresh each session rather than left to go stale. **[docs/DECISIONS.md](docs/DECISIONS.md)** has the reasoning behind past architectural choices, append-only — check it before re-deciding something that looks unusual.
+This is a solo, part-time project with potentially long gaps (weeks or months) between sessions. Read **[STATUS.md](STATUS.md)** first — it's the current "what's playable / what's next" snapshot, kept fresh each session rather than left to go stale. The top sections are enough; the rest is round-by-round history. **[docs/DECISIONS.md](docs/DECISIONS.md)** has the reasoning behind past architectural choices, append-only — check it before re-deciding something that looks unusual.
 
 **The playtesting comes from a real phone.** Every "V*n* Feedback" round in STATUS.md is someone playing on glass, so touch, portrait and the safe-area fit work are the primary path rather than an untested one — and a frame time measured in a desktop browser is a direction, not a verdict. [docs/TESTING.md](docs/TESTING.md) is the live device checklist for the current build; when a section is settled the outcome moves to STATUS.md and the section is deleted rather than left to rot.
 
@@ -32,6 +32,7 @@ At the end of a session: update STATUS.md (what changed, what's next, any newly 
 ```
 Run     node --test games/*/engine.test.js shared/*.test.js       # always
         node --test games/*/render-test.mjs games/*/resume-test.mjs  # if a shell or shared/ changed
+                                                                     # (first: npm install --no-save jsdom canvas)
 Bump    CACHE_VERSION in sw.js  +  BUILD in shared/version.js     # if any file the app loads changed
         …and add any new file to sw.js's PRECACHE list
 Update  STATUS.md (what changed, what's next, newly open questions)
@@ -45,10 +46,8 @@ Each line is expanded where it belongs — the version bump under Commands (with
 No `package.json` exists — install test dependencies ad hoc if needed.
 
 ```bash
-# Run the engine unit tests (pure logic, no deps beyond Node's built-in test runner)
-node --test games/flak-battery/engine.test.js
-node --test games/hull-breach/engine.test.js
-node --test games/choke-point/engine.test.js
+# Run one game's engine tests (pure logic, no deps beyond Node's built-in test runner)
+node --test games/airburst/engine.test.js
 
 # Run every engine suite at once, plus shared/ (version.test.js, and audio.test.js —
 # what the synthesized sounds ask of a phone speaker)
@@ -138,14 +137,14 @@ Every engine is pure: no DOM, no canvas, no timers, no `Date.now()`, no `Math.ra
 
 Games follow a per-game engine/shell split modeled on Flak Battery: pure logic with no DOM/canvas/timers, plus a thin rendering/input shell, living under `games/<name>/`. Cross-game code (input handling, canvas fit-to-screen, theme, cabinet/menu shell) belongs in `shared/`, added only once a second game actually needs it — don't speculatively build `shared/` helpers ahead of real code demanding them, which is the failure mode that sank the old `arcade_games.html` (it referenced a `shared/` folder that was never built).
 
-`shared/` now holds the code all three shells had duplicated — see [shared/README.md](shared/README.md) for the full contract:
+`shared/` holds the code the shells would otherwise duplicate — see [shared/README.md](shared/README.md) for the full contract:
 
 - **`shared/theme.css`** — the cabinet look, plus the `@font-face` rules. Shells link it and override only the custom properties (`--accent`, `--accent-hot`, `--accent-ink`, `--board-max`). **Don't redeclare shared rules in a game's local `<style>`** — add a property hook to the theme instead.
 - **`shared/fonts/`** — self-hosted WOFF2 (Chivo Mono variable 300–700, Archivo Black 400), `latin` subset only, both OFL-1.1 with license text shipped alongside. Nothing loads from a CDN any more, so the games work offline; keep it that way, since offline operation is the point of the planned service worker.
 - **`shared/theme.css`'s `--btn-radius`** is how a shell rounds its buttons (default `0`, Choke Point sets `10px`). Add a hook like that rather than restating the shared button rules locally.
 - **`shared/fit.js`** — `makeFit(...)` sizes the board and owns the resize/orientation listeners. It performs the first fit itself, so shells must not also call the returned function at startup. `extra` is only for furniture *outside* `#shell` (everything inside is measured, so passing it twice double-counts). **`fillWidth`** inverts the usual priority — spend the whole stage width and let the page scroll rather than paying a height shortfall out of the board's width. Only Choke Point uses it, and a shell that asks for it must also add `body.scrolls` or the overflow is unreachable. **When judging any of this, simulate the safe-area insets**: a desktop browser reports them as 0, and that is exactly how v26 shipped a gutter fix that did nothing on a phone.
 - **`shared/version.js`** — one app-wide `BUILD` string, shown in every help panel and on the cabinet. Deliberately **one version for the whole app, not one per game**: four hand-maintained numbers with no release process would drift instantly, and the only question anyone asks is which deploy they're looking at. Kept in lockstep with `sw.js`'s `CACHE_VERSION` by `shared/version.test.js`.
-- **`shared/fx.js`** — `makeFx(...)` for particles and the screen-flash value. Hull Breach and Feedline use it. **Flak Battery deliberately does not** — its bits/floaters live on the world and are stepped inside its engine, and rewiring that was judged not worth the churn.
+- **`shared/fx.js`** — `makeFx(...)` for particles and the screen-flash value. Every game but Flak Battery uses it. **Flak Battery deliberately does not** — its bits/floaters live on the world and are stepped inside its engine, and rewiring that was judged not worth the churn.
 - **`shared/tap.js`** — `guardTaps()`, installed by every shell: a press slid off a control and released elsewhere is cancelled rather than completed. Touch pointers get **implicit capture**, so the browser retargets the release *and the click* back to the element the press began on; a mouse fires the click on the common ancestor instead, which is why this is invisible at a desk. It governs `click` only — anything that must answer on *press* (a gameplay canvas, Feedline's d-pad, Flak Battery's trigger) is untouched, and the corollary is that **a control which acts on press cannot be guarded, so one that needn't act on press shouldn't** (Choke Point's palette was committing its selection in `pointerdown`, and no longer does; since v50 its board builds on release too, and only on the cell pressed). It cancels only when `elementFromPoint` positively places the finger elsewhere: when it cannot tell, the tap goes through.
 - **Hover styles are gated behind `@media (hover: hover)`, everywhere.** A touch screen has no "not hovering": the browser leaves the last-tapped element in `:hover` until something else is tapped, so every button a player pressed stayed lit. `:active` is the press state on a phone; hover is for pointers.
 - **`shared/glow.js`** — the vector/CRT art primitives every shell draws with (`glowStroke`, `glowDot`, `inkDot`, `extrude`/`extrudeDisc`/`extrudeRect`, `cube`, `fadeFrame`, `scanlines`). Two rules here have each cost a build already, and [shared/README.md](shared/README.md) has the full five: **additive compositing cannot darken** — `glowStroke`/`glowDot` brighten what's underneath, so anything meant to read as recessed or shadowed must be painted with the normal composite (`inkDot` or a plain fill); and **static content accumulates under `fadeFrame`**, settling at roughly `1/fade` times the alpha you wrote, so write static alphas about a third of what you want. The art also has one absolute: **invaders are cubes, defenders are spheres**, everywhere, because shape alone is what keeps a busy board readable.

@@ -1,6 +1,6 @@
 # shared/
 
-Cross-game code, extracted from the three game shells once they had genuinely
+Cross-game code, extracted from the game shells once they had genuinely
 duplicated it (not designed up front — see [docs/DECISIONS.md](../docs/DECISIONS.md)).
 
 - **[theme.css](theme.css)** — the cabinet look: palette, page reset, header,
@@ -12,9 +12,8 @@ duplicated it (not designed up front — see [docs/DECISIONS.md](../docs/DECISIO
   See [fonts/README.md](fonts/README.md) for provenance and OFL licensing.
 - **[fit.js](fit.js)** — `makeFit({ canvas, stage, board, extra })` sizes a
   fixed-ratio board into the space left on screen, and wires the
-  resize/orientation listeners. `board` is read on every fit, so a game can
-  mutate it in place when it swaps to a portrait layout. `extra` reserves room
-  for furniture below the board (Flak Battery's touch pad).
+  resize/orientation listeners. `board` is read on every fit. `extra` reserves
+  room for furniture outside `#shell`.
 - **[audio.js](audio.js)** — `makeAudio()` synthesizes all sound effects with
   WebAudio (no files). Guarded against no-AudioContext environments and
   remembers mute in localStorage; the mute *button* now lives in `menu.js`.
@@ -28,7 +27,7 @@ duplicated it (not designed up front — see [docs/DECISIONS.md](../docs/DECISIO
   from the old `pause.js` contract. `onLevels` is optional; only Hull Breach
   passes it, to add a "Levels" entry.
 - **[fx.js](fx.js)** — `makeFx({ reduce, gravity })` gives particles, score floaters (`text`, gated by the caller on `prefs.numbers`) and a
-  screen-flash value. Used by Hull Breach and Feedline. **Flak Battery does not
+  screen-flash value. Used by every game but Flak Battery. **Flak Battery does not
   use it**: its bits and floaters live on the world object and are stepped
   inside its engine, which predates this module and wasn't worth churning.
 - **[version.js](version.js)** — one app-wide `BUILD` string, shown in every
@@ -36,8 +35,8 @@ duplicated it (not designed up front — see [docs/DECISIONS.md](../docs/DECISIO
   `CACHE_VERSION` by [version.test.js](version.test.js).
 - **[resume.js](resume.js)** — storage for mid-run saves. The *engines* own what
   a snapshot is (`snapshot`/`hydrate`); this only handles keys, build-stamping
-  and the fact that localStorage may throw. Used by Choke Point, Serpent
-  Battery and Hull Breach; **not** Feedline, which is one-life score-attack.
+  and the fact that localStorage may throw. Used by Flak Battery, Hull Breach,
+  Choke Point, Airburst and Shield Wall; **not** Feedline, which is one-life score-attack.
 - **[glow.js](glow.js)** — the vector/CRT art primitives: `glowStroke` (the
   multi-pass emissive stroke everything else is built on), `glowDot`, `inkDot`,
   `extrude`/`extrudeDisc`/`extrudeRect`, `fadeFrame` and `scanlines`. Piloted on

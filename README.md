@@ -35,7 +35,7 @@ The game logic lives in pure `engine.js` modules with no DOM, canvas, timers,
 or (mostly) randomness, which makes it directly unit-testable:
 
 ```bash
-node --test games/*/engine.test.js
+node --test games/*/engine.test.js shared/*.test.js
 ```
 
 There's also a render smoke test that boots the real game in jsdom and drives
@@ -50,7 +50,8 @@ node --test games/flak-battery/render-test.mjs
 ## Layout
 
 ```
-index.html          the cabinet — links to each game
+index.html          cabinet: Flak Battery, Choke Point
+classics.html       cabinet: Feedline, Hull Breach, Airburst, Shield Wall
 manifest.webmanifest, sw.js    PWA: installable, offline
 games/<name>/       engine.js (pure logic) + a shell (rendering, input, loop)
 shared/             theme, fit-to-screen, particles, fonts, icons
