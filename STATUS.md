@@ -1,6 +1,6 @@
 # STATUS
 
-Last updated: 2026-12-27 (v68 — Choke Point's later enemies and the early bonus)
+Last updated: 2026-12-27 (v69 — the interface makeover)
 
 ## Read this first
 
@@ -24,6 +24,21 @@ Serve the repo first — the shells use ES modules, so `file://` won't work:
 - **Choke Point** ([games/choke-point/choke-point.html](games/choke-point/choke-point.html)) — playable and complete, and **winnable**: grid tower-defense, four tower classes (node/breaker/coil, plus Sever earned on Medium) that level themselves from combat XP, a persistent per-class armory of six tracks, five circuits and three difficulties all earned by winning, components economy, core integrity, per-tower targeting priority, lossless rotation. Tap or drag to build; tap or drag a built tower to move it.  Verified in a browser (build/economy, wave spawn+clear, kills, leaks→game over, score persistence, transpose rotation + pause, upgrade popup, audio mute), and played on a phone each round — touch build/move and the portrait transpose are the primary path.
 
 **All tests pass** — run them with `node --test games/*/engine.test.js shared/*.test.js` (logic) and `node --test games/*/render-test.mjs games/*/resume-test.mjs shared/*-test.mjs` (shells and cabinets, after `npm install --no-save jsdom canvas`). The counts move every build, so they are in each build's notes rather than here.
+
+## v69 — The interface makeover (2026-12-27)
+
+The games had steel, bolts and paint; everything round them was flat outlines.
+
+- **The page is a console and the board is its screen.** Raised things can be pressed, sunk things only show. Buttons are keys that go down, switches slide, the numbers sit in a readout window.
+- **The start panel is a small plate**, so the scene shows behind it. It used to be 90% black over the new art.
+- **Cabinet cards show a real scene from the game** instead of a line drawing. The drawings moved a little; the pictures do not.
+- **Choke Point's tower keys carry a picture of the tower.** Auto and the armory have drawn icons rather than font symbols, which differ per phone.
+- **Field guide and all shops, menus and pickers** match. Small grey text is lighter everywhere.
+- **No board got smaller**, measured at 390x844, 375x667, 360x800 and 320x568 with notch space. Choke Point's grew up to 5%.
+
+The five classics' own art is unchanged: only what surrounds it is new.
+
+**Open:** readable in daylight? Does the pressed-in look make it clear which Choke Point toggles are on?
 
 ## v68 — Choke Point: later enemies, and a bonus for calling early (2026-12-27)
 

@@ -35,9 +35,8 @@
     grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,40px);
     gap:5px;margin:0 auto;padding-bottom:env(safe-area-inset-bottom,0px)}
   #dpad.on{display:grid}
-  #dpad button{padding:0;font-size:16px;background:rgba(15,32,39,.85);color:var(--bone);
-    border:1px solid var(--line)}
-  @media (hover: hover) { #dpad button:hover{background:rgba(15,32,39,1)} }
+  #dpad button{padding:0;font-size:16px;background:var(--steel);color:var(--bone)}
+  @media (hover: hover) { #dpad button:hover{background:#38505a} }
   #dpad .up{grid-column:2;grid-row:1}
   #dpad .left{grid-column:1;grid-row:2}
   #dpad .right{grid-column:3;grid-row:2}
@@ -45,7 +44,7 @@
 
   /* Progress to the next checkpoint. A bar rather than a number: the exact
      percentage is not actionable, "nearly there" is. */
-  #uiBank{display:inline-block;width:34px;height:6px;background:#1b3038;
+  #uiBank{display:inline-block;width:34px;height:6px;background:#050a0c;
     border-radius:1px;overflow:hidden;vertical-align:middle}
   #uiBank i{display:block;height:100%;width:0%;background:var(--brass);
     transition:width .2s linear}
@@ -71,9 +70,11 @@
   <div id="stage">
     <canvas id="cv" width="800" height="600"></canvas>
     <div id="banner">
+      <div class="panel">
       <h2>Feedline</h2>
       <p id="hint">Swipe to steer.</p>
       <button id="go">Begin</button>
+      </div>
     </div>
   </div>
 
@@ -303,14 +304,14 @@ let bank = readBank();
 
 /** Extra banner buttons — resume-from-checkpoint and quit. Built once and
  *  moved in and out, so their listeners are bound a single time. */
-function makeBannerButton(id, label, bg) {
+function makeBannerButton(id, label, danger) {
   const b = document.createElement('button');
   b.type = 'button'; b.id = id; b.textContent = label;
-  b.style.cssText = `margin-left:8px;background:${bg};color:var(--bone)`;
+  if (danger) b.className = 'danger';
   return b;
 }
-const resumeBtn = makeBannerButton('cpResume', 'From checkpoint', '#1b3038');
-const quitBtn = makeBannerButton('quitBtn', 'Quit', '#2a1a17');
+const resumeBtn = makeBannerButton('cpResume', 'From checkpoint');
+const quitBtn = makeBannerButton('quitBtn', 'Quit', true);
 
 resumeBtn.addEventListener('click', () => {
   if (!E.resumeFromCheckpoint(world, bank)) return;

@@ -69,3 +69,30 @@ test('every card names a game that exists, and links to it', () => {
     }
   }
 });
+
+test('every card shows a picture of its own game, and says nothing twice to a screen reader', () => {
+  for (const page of ['index.html', 'classics.html']) {
+    for (const card of boot(page).dom.window.document.querySelectorAll('.card')) {
+      const img = card.querySelector('img'), id = card.classList[1];
+      assert.equal(img.getAttribute('src'), `shared/cards/${id}.webp`);
+      assert.equal(img.getAttribute('alt'), '', 'the name is right below it');
+      assert.equal(readFileSync(join(root, img.getAttribute('src'))).subarray(8, 12).toString(), 'WEBP');
+    }
+  }
+});
+
+test('the cabinets lead to each other, and to the field guide', () => {
+  const links = page => [...boot(page).dom.window.document.querySelectorAll('.links a')].map(a => a.getAttribute('href'));
+  assert.deepEqual(links('index.html'), ['wiki/index.html', 'classics.html']);
+  assert.deepEqual(links('classics.html'), ['index.html']);
+});
+
+test('in every game the start panel holds the words and every button', () => {
+  // a button added beside #go lands on the plate too, because #go is on it
+  for (const id of ['flak-battery', 'choke-point', 'feedline', 'hull-breach', 'airburst', 'shield-wall', 'bulkhead']) {
+    const html = readFileSync(join(root, `games/${id}/${id}.html`), 'utf8').replace(/<script[\s\S]*?<\/script>/g, '').replace(/<link[^>]*>/g, '');
+    const banner = new JSDOM(html).window.document.getElementById('banner');
+    assert.deepEqual([...banner.children].map(e => e.className), ['panel'], id);
+    for (const what of ['h2', '#hint', '#go']) assert.ok(banner.querySelector(`.panel > ${what}`), `${id} ${what}`);
+  }
+});

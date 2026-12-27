@@ -38,9 +38,11 @@
   <div id="stage">
     <canvas id="cv" width="600" height="1100"></canvas>
     <div id="banner">
+      <div class="panel">
       <h2>Shield Wall</h2>
       <p id="hint">Stick bottom left, fire bottom right. Take cover behind the bunkers.</p>
       <button id="go">Begin</button>
+      </div>
     </div>
   </div>
 
@@ -540,7 +542,6 @@ addEventListener('pagehide', saveNow);
   const fresh = document.createElement('button');
   fresh.type = 'button';
   fresh.textContent = 'New run';
-  fresh.style.cssText = 'margin-left:8px;background:#1b3038;color:var(--bone)';
   fresh.addEventListener('click', () => {
     clearRun(GAME_ID);
     fresh.remove();

@@ -2294,3 +2294,11 @@ From wave 28 every column was the same 78 craft in the same order, so nothing ab
 - **Siege costs 5 core, not the run.** An instant loss to one enemy would make every other mistake in the run irrelevant.
 - **The early bonus is paid on beating the wave, not on calling it.** The armory outlives the run, so paying at the button could be farmed by calling waves, shopping and losing.
 - **Only enemies still to arrive count towards it.** Auto calls the next wave as the last enemy arrives, so counting stragglers would have paid everyone on Auto for nothing.
+
+## 2026-12-27 — The interface is a machine: raised can be pressed, sunk only shows
+
+- **One rule instead of a style per panel.** Boxes and buttons used to share an outline, so nothing but position said which was which. Depth now says it, everywhere.
+- **The page is the plate, not the header.** A plate round the header would have cost every board height. Letting the whole page be the steel costs none, and boards were measured before and after.
+- **Shading is in `box-shadow`, never `background`.** Dozens of local rules set a background colour, and each would have wiped out a gradient.
+- **Cards are photographs of the games**, taken by a tool, so they can be retaken when the art changes. A drawing of the old look was the first thing a player saw. The price is that they no longer move.
+- **The classics keep their own art.** The makeover is the frame. Redrawing five games is a separate decision.

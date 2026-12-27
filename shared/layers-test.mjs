@@ -44,6 +44,18 @@ for (const [game, size, layers = 1] of [['airburst', '600x1100'], ['shield-wall'
   });
 }
 
+test('each Choke Point tower key carries a drawing of its own tower', async () => {
+  const g = await boot('choke-point');
+  const icons = [...g.window.document.querySelectorAll('.pick canvas')];
+  assert.equal(icons.length, g.E.TOWER_KEYS.length);
+  const pixels = icons.map(cv => cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data);
+  assert.equal(new Set(pixels.map(px => Buffer.from(px).toString('base64'))).size, icons.length, 'all different');
+  for (const px of pixels) {
+    let ink = 0; for (let i = 3; i < px.length; i += 4) if (px[i] > 200) ink++;
+    assert.ok(ink > px.length / 4 * .1, 'and none blank');
+  }
+});
+
 test('a crowded Choke Point board blits its machines rather than redrawing them', async () => {
   const g = await boot('choke-point');
   const { world, E } = g;
