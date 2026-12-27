@@ -1,6 +1,6 @@
 # STATUS
 
-Last updated: 2026-12-27 (v71 — kits: either/or upgrades in both invasion games)
+Last updated: 2026-12-27 (v72 — Flak Battery's piercing rounds really pierce)
 
 ## Read this first
 
@@ -25,6 +25,15 @@ Serve the repo first — the shells use ES modules, so `file://` won't work:
 
 **All tests pass** — run them with `node --test games/*/engine.test.js shared/*.test.js` (logic) and `node --test games/*/render-test.mjs games/*/resume-test.mjs shared/*-test.mjs` (shells and cabinets, after `npm install --no-save jsdom canvas`). The counts move every build, so they are in each build's notes rather than here.
 
+## v72 — Piercing rounds pierce (2026-12-27)
+
+- **A piercing round hits a different craft each time.** It was still inside the first craft on the next frame, so it usually hit that one again.
+- **It hits the first craft harder** and loses force as it goes (`PIERCE_WEIGHT`). The repeat hits were a large part of the game's firepower, and removing them alone lost many waves that used to be cleared.
+- **A round that hit something and then left the board no longer counts as a miss.** It was resetting the streak, and v71's Lance did that constantly.
+- Lance and Stopper slug were retuned to stay level with the plain Railgun, which is a little stronger than it was.
+
+**Balance, simulated:** beginners reach the same waves on average as before (3.2 against 3.1, 36 setups). Four guns clear waves about as fast as before.
+
 ## v71 — Kits: a choice that changes what a gun does (2026-12-27)
 
 Nearly every upgrade in both games made a number bigger. Each gun and tower now has two kits that change how it plays, and carries one.
@@ -35,8 +44,6 @@ Nearly every upgrade in both games made a number bigger. Each gun and tower now 
 - **Choke Point's enemies gain up to 30% health from wave 12 to 32**, because kits are free there. It gives back part of what a full set is worth (about half again).
 
 **Balance, simulated, not played.** No kit is worse than none in either game's clearing test. In Choke Point the two sets came out level overall, but one full run with the second set lost circuit 3 on Easy at wave 29.
-
-**Open:** a round that should pass through a craft usually hits the same craft twice instead, so the plain Railgun barely pierces. It was like this before kits. Lance does it properly. Fixing the rest would change the balance of every piercing gun.
 
 ## v70 — Flak Battery's guns arrive sooner (2026-12-27)
 

@@ -3940,8 +3940,6 @@ const oneShot = (w, secs = 2) => {
   return shots;
 };
 
-const oneShotFrom = (w) => { oneShot(w); return w; };
-
 test('kits open on experience, cost scrap, and a gun carries one', () => {
   const w = E.createWorld();
   w.scrap = 1e6;
@@ -4025,8 +4023,53 @@ test('a Lance goes through every craft in its line, once each', () => {
   const hit = hurt(w);
   // the column folds across the line of fire at least this often
   assert.ok(hit.length >= 3, `${hit.length} craft`);
-  assert.ok(hurt(oneShotFrom(range('rail'))).length < hit.length, 'a plain round stops sooner');
   assert.ok(hit.every(s => 1e6 - s.hp <= shot.dmg * 1.001), 'none of them twice');
+});
+
+test('a piercing round spends each pierce on a different craft, hitting the first hardest', () => {
+  const w = range('rail');
+  const shot = oneShot(w)[0], lost = hurt(w).map(s => 1e6 - s.hp).sort((a, b) => b - a);
+  assert.equal(lost.length, shot.pierce + 1, 'one craft per pierce, and the one it stops in');
+  lost.forEach((n, i) => {
+    const want = shot.dmg * (1 + E.PIERCE_WEIGHT * (shot.pierce - i));
+    // a little less than that: rounds lose punch with distance
+    assert.ok(n <= want + 1e-6 && n > want * .6, `hit ${i + 1}: ${n}, not ${want}`);
+  });
+});
+
+test('a round with no pierce does exactly its own damage, to one craft', () => {
+  const w = range('standard');
+  const shot = oneShot(w)[0], [s, ...rest] = hurt(w);
+  assert.equal(shot.pierce, 0);
+  assert.equal(rest.length, 0);
+  const did = 1e6 - s.hp;
+  assert.ok(did <= shot.dmg + 1e-6 && did > shot.dmg * .7, `${did} from a ${shot.dmg} round`);
+});
+
+test('a piercing round does not hit the same escort craft twice', () => {
+  const w = escorted(E.SWARM_WAVE);
+  const m = w.swarm.find(x => !x.off);
+  w.swarm = [m]; m.hp = 1e6;
+  w.shots = [{ x: m.x, y: m.y, vx: 0, vy: 0, r: 3, dmg: 1, pierce: 2, bounces: 0, gun: 'standard' }];
+  E.stepShots(w, 1 / 600);
+  const after = m.hp;
+  assert.ok(after < 1e6);
+  E.stepShots(w, 1 / 600); E.stepShots(w, 1 / 600);
+  assert.equal(m.hp, after);
+});
+
+test('a round that hit something and then flew off is not a miss; one that hit nothing is', () => {
+  for (const [kit, type] of [[null, 'rail'], ['lance', 'rail']]) {
+    const w = range(type, kit);
+    w.battery.streak = 10;
+    oneShot(w, 4);
+    assert.equal(w.shots.length, 0, 'it has left the board');
+    assert.ok(w.battery.streak > 10, `${kit || type} keeps the streak`);
+  }
+  const w = range('rail');
+  w.chains[0].s = -500; w.battery.streak = 10;
+  oneShot(w, 4);
+  assert.equal(w.battery.streak, 0);
 });
 
 test('a Stopper slug gives all of it to one craft, whatever the shop added', () => {
