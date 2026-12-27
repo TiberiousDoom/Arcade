@@ -108,20 +108,23 @@ document.documentElement.style.setProperty('--board-max', W + 'px');
 
      drag sideways   the plate follows the finger, a column per column's width
      drag down       lowers it a row at a time, never placing it
-     flick down      drops it: decided at release, by speed, not distance
+     flick down      drops it: decided at release, by briskness, not distance
      tap             turns it clockwise
 
-   A flick is read from the last FLICK_MS alone, so sliding a plate into line
-   and flicking it down can be one movement, and a finger that stops first
-   never drops by accident.
+   A flick is read from the last downward stroke alone, so sliding a plate into
+   line and flicking it down can be one movement, and a finger that stops
+   first never drops by accident.
 
    Each finger is its own gesture, so a second thumb can tap to turn while the
    first is dragging. And a gesture belongs to the plate it began on: when that
    plate locks, the same finger can go on sliding the next one but cannot lower,
    turn or drop it. Without that, one flick too many places two plates. */
 const TAP_PX = 10, TAP_MS = 350;
-const FLICK_MS = 90, FLICK_SPEED = 0.6, FLICK_PX = 24;      // CSS px, px/ms
-const LIFT_MS = 70;              // a finger still for longer than this has stopped
+const FLICK_PX = 24, FLICK_MS = 215, FLICK_SPEED = 0.25;    // CSS px, ms, px/ms
+const FLICK_PEAK = 0.65;         // px/ms: fast enough to be a flick however long it ran
+const STROKE_MIN = 0.05;         // px/ms: slower than this, a stroke has not begun
+const PATH_MS = 400;             // how much of a finger's path is kept
+const LIFT_MS = 60;              // a finger still for longer than this has stopped
 const fingers = new Map();
 /** One column of the board, in CSS pixels. */
 const cellPx = () => cv.getBoundingClientRect().width / W * L.CELL;
@@ -144,7 +147,7 @@ surface.addEventListener('pointerdown', e => {
 function track(f, e) {
   const { clientX: x, clientY: y } = e;
   f.path.push({ x, y, t: e.timeStamp });
-  while (f.path.length > 2 && f.path[1].t < e.timeStamp - FLICK_MS) f.path.shift();
+  while (f.path.length > 2 && f.path[1].t < e.timeStamp - PATH_MS) f.path.shift();
   const dx = x - f.x0, dy = y - f.y0;
   f.far = Math.max(f.far, Math.hypot(dx, dy));
   if (!f.axis && f.far >= TAP_PX) {
@@ -169,17 +172,27 @@ surface.addEventListener('pointermove', e => {
   if (f && !pause.paused) track(f, e);
 });
 
-/** Was the finger moving fast and straight down as it left the glass? Speed is
- *  taken up to its last movement, not to the lift: some screens report the lift
- *  a frame or two late, and that would make a clean flick look slow. */
+/** Was that a flick down? Judged on the last unbroken downward stroke, as a
+ *  whole: a real thumb slows as it leaves the glass, so its speed at the very
+ *  end says little (v61 read nearly a third of thumb-like flicks as lowering).
+ *  Brisk overall, or fast at any point in it, is a flick. */
 function flicked(f, e) {
-  let i = f.path.length - 1;
-  while (i > 0 && f.path[i].x === f.path[i - 1].x && f.path[i].y === f.path[i - 1].y) i--;
-  const end = f.path[i];
+  const p = f.path;
+  let i = p.length - 1;
+  const speed = (k) => (p[k].y - p[k - 1].y) / Math.max(1, p[k].t - p[k - 1].t);
+  while (i > 0 && speed(i) < STROKE_MIN) i--;            // the tail, slowing to a stop
+  const end = p[i];
   if (e.timeStamp - end.t > LIFT_MS) return false;       // it had stopped
-  const from = f.path.find(p => p.t >= end.t - FLICK_MS);
-  const dx = end.x - from.x, dy = end.y - from.y;
-  return dy >= FLICK_PX && dy > Math.abs(dx) * 1.6 && dy / Math.max(1, end.t - from.t) >= FLICK_SPEED;
+  let peak = 0;
+  for (; i > 0; i--) {
+    const v = speed(i);
+    if (v < STROKE_MIN) break;                           // the stroke began here
+    // a lone sample a millisecond after its neighbour is not a speed
+    if (p[i].t - p[i - 1].t >= 6) peak = Math.max(peak, v);
+  }
+  const from = p[i], dy = end.y - from.y, ms = Math.max(1, end.t - from.t);
+  if (dy < FLICK_PX || dy < Math.abs(end.x - from.x) * 1.6) return false;
+  return peak >= FLICK_PEAK || (ms <= FLICK_MS && dy / ms >= FLICK_SPEED);
 }
 addEventListener('pointerup', e => {
   const f = fingers.get(e.pointerId);

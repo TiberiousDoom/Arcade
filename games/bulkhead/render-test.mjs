@@ -98,6 +98,47 @@ test('a flick still counts when the screen reports the lift late', async () => {
   assert.equal(w.placed, 1);
 });
 
+/** A thumb's stroke: slow, fast, slow again, sampled at 60Hz. */
+function thumb(dx, dy, ms) {
+  const out = [[200, 300, 1000]];
+  for (let t = 16.7; t < ms + 16.7; t += 16.7) {
+    const u = Math.min(1, t / ms), k = 10 * u ** 3 - 15 * u ** 4 + 6 * u ** 5;
+    out.push([200 + dx * k, 300 + dy * k, 1000 + Math.min(t, ms)]);
+  }
+  return out;
+}
+
+test('a flick that slows as it leaves the glass still drops', async () => {
+  // reported on a phone at v61: these only lowered the plate
+  for (const [dx, dy, ms] of [[0, 60, 120], [20, 90, 180], [-25, 110, 200], [10, 150, 230]]) {
+    const g = await boot();
+    gesture(g, thumb(dx, dy, ms));
+    assert.equal(g.world.placed, 1, `${dy}px in ${ms}ms`);
+  }
+});
+
+test('an unhurried pull down is never taken for a flick', async () => {
+  for (const [dy, ms] of [[50, 280], [90, 400], [180, 700]]) {
+    const g = await boot();
+    gesture(g, thumb(4, dy, ms));
+    assert.equal(g.world.placed, 0, `${dy}px in ${ms}ms`);
+  }
+});
+
+test('a quick second tap turns again and cannot zoom the page', async () => {
+  const g = await boot(), w = g.world, doc = g.window.document;
+  const lift = (el) => {
+    const e = new g.window.Event('touchend', { bubbles: true, cancelable: true });
+    el.dispatchEvent(e); return e.defaultPrevented;
+  };
+  for (const t of [1000, 1120, 1240]) {
+    gesture(g, [[200, 500, t], [200, 500, t + 50]]);
+    assert.ok(lift(doc.getElementById('cv')));
+  }
+  assert.equal(w.plate.rot, 3);
+  assert.ok(!lift(doc.getElementById('menuBtn')), 'a button must keep its click');
+});
+
 test('slide into line and flick down can be one movement', async () => {
   const g = await boot(), w = g.world, a = snap(w);
   let landed = null;
