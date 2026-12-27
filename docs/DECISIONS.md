@@ -2232,3 +2232,8 @@ Added while building, and open to the owner's say:
 - **No hold slot and no ghost toggle.** Neither has been asked for.
 
 `docs/pre-release-plan.md` is deleted: everything in it has shipped (v51-v61). Names there still need a Play store search before a listing goes up.
+
+## 2026-12-27 — Flicks are judged by the whole stroke, and quick taps never zoom
+
+- **Bulkhead's first phone report said flicks sometimes misread.** v61's tests used evenly paced strokes. Strokes shaped like a thumb's (slow, fast, slow, angled, sampled at 60Hz) showed about 31% of flicks read as lowering, because the check looked at the last 90ms, where the thumb is already slowing. It now judges the last downward stroke as a whole. **An unwanted drop is worse than a missed one**, so the thresholds lean that way. The numbers come from simulated strokes; the phone decides.
+- **Double-tap zoom is off in every game**, in two places: `touch-action` in `shared/theme.css`, and `shared/tap.js` cancelling a touch's default action on the board, since iOS ignores `user-scalable=no` and has not always honoured `touch-action`. Pinch zoom and scrolling still work outside the board.

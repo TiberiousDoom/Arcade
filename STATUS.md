@@ -1,6 +1,6 @@
 # STATUS
 
-Last updated: 2026-12-27 (v61 — Bulkhead, the last classic; everything planned before release is built, and next is playing it on a phone)
+Last updated: 2026-12-27 (v62 — Bulkhead's first phone feedback: flicks and double-tap zoom; next is more of it)
 
 ## Read this first
 
@@ -20,10 +20,20 @@ Serve the repo first — the shells use ES modules, so `file://` won't work:
 - **Feedline** ([games/feedline/feedline.html](games/feedline/feedline.html)) — playable and complete: buffered turning, deferred growth, expiring gold bonus, speed ramp, board-full win, and a nine-rung **checkpoint ladder** starting at 5% of the board, with a HUD bar showing progress to the next bank. Arrows/WASD plus swipe.  Verified in a browser (steering, reversal blocking, eating, wall death, banner, restart, bonus render), and played on a phone each round — swipe steering is the primary control, not a fallback.
 - **Airburst** ([games/airburst/airburst.html](games/airburst/airburst.html)) — new in v53: Missile Command on the engine/shell pattern, with saves, a render test and a resume test. First played on a phone in round 20 (below).
 - **Shield Wall** ([games/shield-wall/shield-wall.html](games/shield-wall/shield-wall.html)) — new in v56, corner stick and fire button since v57: Space Invaders on the same pattern, with saves, a render test, a resume test and an art bench. Not yet played on a phone.
-- **Bulkhead** ([games/bulkhead/bulkhead.html](games/bulkhead/bulkhead.html)) — new in v61: a falling-plate game with a rising sea. One life, no saves; a render test and an art bench. Not yet played on a phone.
+- **Bulkhead** ([games/bulkhead/bulkhead.html](games/bulkhead/bulkhead.html)) — new in v61: a falling-plate game with a rising sea. One life, no saves; a render test and an art bench. First played on a phone in round 21 (below).
 - **Choke Point** ([games/choke-point/choke-point.html](games/choke-point/choke-point.html)) — playable and complete, and **winnable**: grid tower-defense, four tower classes (node/breaker/coil, plus Sever earned on Medium) that level themselves from combat XP, a persistent per-class armory of six tracks, five circuits and three difficulties all earned by winning, components economy, core integrity, per-tower targeting priority, lossless rotation. Tap or drag to build; tap or drag a built tower to move it.  Verified in a browser (build/economy, wave spawn+clear, kills, leaks→game over, score persistence, transpose rotation + pause, upgrade popup, audio mute), and played on a phone each round — touch build/move and the portrait transpose are the primary path.
 
 **All tests pass** — run them with `node --test games/*/engine.test.js shared/*.test.js` (logic) and `node --test games/*/render-test.mjs games/*/resume-test.mjs shared/*-test.mjs` (shells and cabinets, after `npm install --no-save jsdom canvas`). The counts move every build, so they are in each build's notes rather than here.
+
+## v62 — round 21: Bulkhead on a phone (2026-12-27)
+
+Reported from v61, and what came of it:
+
+- **Gestures sometimes misread** → the flick check was judging the end of the stroke, where a thumb slows. It now judges the whole stroke.
+- **Quick taps sometimes zoomed the page** → zoom is blocked on the board and controls in every game. Not reproduced here (this needs an iPhone to confirm).
+- **The thumb does not hide the landing outline** → settled.
+- **Speed at depth 2 is playable** → fine so far; deeper is still open.
+- **The flooded row had not come up yet** → still open.
 
 ## v61 — Bulkhead (2026-12-27)
 
