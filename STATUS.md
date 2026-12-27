@@ -36,7 +36,7 @@ Nothing new used to arrive after wave 10, and an Easy win takes 30.
 - **Calling early**: while a wave is still arriving, the Wave button shows what sending the next one would pay, up to 30% of that wave's bounty. It is paid when that wave is beaten. Auto earns none of it.
 - All four have models, pictures and pages in the field guide.
 
-**Balance, simulated, not played.** A scripted player reached the same wave as in v67 on Medium (41) and Hard (52) circuit 1. Easy's last wave came out a little harder with a weak armory and a little easier with a better one. Calling every wave early lost sooner in most runs and roughly halved the time.
+**Balance, simulated, not played.** A scripted player reached the same wave as in v67 on Medium (41) and Hard (52) circuit 1. Easy's last wave came out a little harder with a weak armory and a little easier with a better one. Calling a wave every 12 seconds, bonus included, lost 3 to 15 waves sooner in all four setups tried, so it is a gamble rather than free money.
 
 **Open:** is Dash fair on the short circuits? Is the Jam's effect on your towers noticeable without reading about it? Is the early bonus big enough to be tempting?
 
