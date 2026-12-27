@@ -54,6 +54,10 @@
     {
       "name": "Shield Wall",
       "url": "games/shield-wall/shield-wall.html"
+    },
+    {
+      "name": "Bulkhead",
+      "url": "games/bulkhead/bulkhead.html"
     }
   ]
 }

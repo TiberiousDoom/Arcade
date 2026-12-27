@@ -1,6 +1,6 @@
 # STATUS
 
-Last updated: 2026-12-27 (v60 — tests for the v59 pass, and a resumed run no longer replays the warp-in; next is still Bulkhead, the last classic, see [docs/pre-release-plan.md](docs/pre-release-plan.md))
+Last updated: 2026-12-27 (v61 — Bulkhead, the last classic; everything planned before release is built, and next is playing it on a phone)
 
 ## Read this first
 
@@ -13,16 +13,28 @@ This is the "pick back up" file — check here before touching code. See [CLAUDE
 Serve the repo first — the shells use ES modules, so `file://` won't work:
 `python -m http.server 8123`, then open `http://localhost:8123/`.
 
-- **Two cabinets** — [index.html](index.html) is the invasion (Flak Battery, Choke Point), [classics.html](classics.html) is the classics (Feedline, Hull Breach, Airburst, Shield Wall). Each links to the other, and each game links back to its own. Split in v34; see DECISIONS.
+- **Two cabinets** — [index.html](index.html) is the invasion (Flak Battery, Choke Point), [classics.html](classics.html) is the classics (Feedline, Hull Breach, Airburst, Shield Wall, Bulkhead). Each links to the other, and each game links back to its own. Split in v34; see DECISIONS.
 
 - **Flak Battery** ([games/flak-battery/flak-battery.html](games/flak-battery/flak-battery.html)) — playable, backed by a tested engine ([engine.js](games/flak-battery/engine.js) / [engine.test.js](games/flak-battery/engine.test.js)). **Six** emplacements, per-emplacement upgrades and barrels, and a **persistent research tree** (RP earned per run — superlinear in the wave reached — buying gun types and the deepest two tiers of each branch). **No lives: one breach ends the run.** No standalone build any more — it was retired in v26 (see below); the render test boots the real shell in memory like every other game.
 - **Hull Breach** ([games/hull-breach/hull-breach.html](games/hull-breach/hull-breach.html)) — playable and complete: paddle-angle steering, a **color-means-hits** brick ramp (levels 1-4 all single-hit, 5-8 introduce 2-hit, 9-12 3-hit, 13+ the 4-hit yellow), four rotating level patterns, lives, level-clear bonus.  Verified end to end in a browser (play, ball loss, game over, restart, level advance), and played on a phone each round.
 - **Feedline** ([games/feedline/feedline.html](games/feedline/feedline.html)) — playable and complete: buffered turning, deferred growth, expiring gold bonus, speed ramp, board-full win, and a nine-rung **checkpoint ladder** starting at 5% of the board, with a HUD bar showing progress to the next bank. Arrows/WASD plus swipe.  Verified in a browser (steering, reversal blocking, eating, wall death, banner, restart, bonus render), and played on a phone each round — swipe steering is the primary control, not a fallback.
 - **Airburst** ([games/airburst/airburst.html](games/airburst/airburst.html)) — new in v53: Missile Command on the engine/shell pattern, with saves, a render test and a resume test. First played on a phone in round 20 (below).
 - **Shield Wall** ([games/shield-wall/shield-wall.html](games/shield-wall/shield-wall.html)) — new in v56, corner stick and fire button since v57: Space Invaders on the same pattern, with saves, a render test, a resume test and an art bench. Not yet played on a phone.
+- **Bulkhead** ([games/bulkhead/bulkhead.html](games/bulkhead/bulkhead.html)) — new in v61: a falling-plate game with a rising sea. One life, no saves; a render test and an art bench. Not yet played on a phone.
 - **Choke Point** ([games/choke-point/choke-point.html](games/choke-point/choke-point.html)) — playable and complete, and **winnable**: grid tower-defense, four tower classes (node/breaker/coil, plus Sever earned on Medium) that level themselves from combat XP, a persistent per-class armory of six tracks, five circuits and three difficulties all earned by winning, components economy, core integrity, per-tower targeting priority, lossless rotation. Tap or drag to build; tap or drag a built tower to move it.  Verified in a browser (build/economy, wave spawn+clear, kills, leaks→game over, score persistence, transpose rotation + pause, upgrade popup, audio mute), and played on a phone each round — touch build/move and the portrait transpose are the primary path.
 
 **All tests pass** — run them with `node --test games/*/engine.test.js shared/*.test.js` (logic) and `node --test games/*/render-test.mjs games/*/resume-test.mjs shared/*-test.mjs` (shells and cabinets, after `npm install --no-save jsdom canvas`). The counts move every build, so they are in each build's notes rather than here.
+
+## v61 — Bulkhead (2026-12-27)
+
+The seventh game and the last classic. Plates fall into an open hull; a full row welds and goes. Every plate that welds nothing raises the sea, and when its gauge fills a flooded row pushes in from below. Design notes in [games/bulkhead/CLAUDE.md](games/bulkhead/CLAUDE.md), reasoning in DECISIONS 2026-12-27.
+
+- Opens at Shield Wall wave 5. The classics cards now count to 5.
+- The gestures were checked with real touch events in emulated Chromium, not on glass.
+
+**What only a phone can settle:** whether tap, drag and flick are told apart reliably; whether the speed curve is right (the simulated player ignores reaction time); whether the sea is a pressure or a nuisance. A tidy simulated player lets it in about 2-5 times in 400 plates.
+
+**Next:** play it, then release work. No plan file is open. The seven names need a Play store search before a listing.
 
 ## v60 — test gaps closed (2026-12-27)
 
@@ -72,7 +84,7 @@ A review of v56 before anyone played it, with a simulation of the one-finger con
 
 ## v56 — Shield Wall (2026-10-15)
 
-The second classic in the [pre-release plan](docs/pre-release-plan.md): Space Invaders, card 4 / 4 in the classics cabinet, opened by holding wave 5 in Airburst. [games/shield-wall/shield-wall.html](games/shield-wall/shield-wall.html).
+The second classic in the pre-release plan: Space Invaders, card 4 / 4 in the classics cabinet, opened by holding wave 5 in Airburst. [games/shield-wall/shield-wall.html](games/shield-wall/shield-wall.html).
 
 - **Play:** hold anywhere and the gun slides to your finger and fires; let go to stop, which is how you take cover. A finger in the band under the ground steers without covering anything. Eight columns by five ranks march down, faster as they thin and lower each wave. Four bunkers erode a few cells per hit — from their fire and from yours. A saucer crosses the top now and then for a bonus. Three lives, one extra at 1,500.
 - **Their aim improves**: from wave 1 some bombs come from the column over the gun, more each wave up to half. Without that, a bot that stood still and shot cleared everything — the bombs need dodging, which is what the bunkers are for.
@@ -114,7 +126,7 @@ v53 was solid plumbing with the game design given one pass. This build is the se
 
 ## v53 — Airburst (2026-10-14)
 
-The first of the three classics in the [pre-release plan](docs/pre-release-plan.md): Missile Command, in the classics cabinet as card 3 / 3. [games/airburst/airburst.html](games/airburst/airburst.html).
+The first of the three classics in the pre-release plan: Missile Command, in the classics cabinet as card 3 / 3. [games/airburst/airburst.html](games/airburst/airburst.html).
 
 - **Play:** tap the sky; the nearest battery with ammunition fires an interceptor that bursts there, and anything falling through the burst is destroyed. Three batteries of 10, rebuilt every wave; six cities, not rebuilt — but one comes back every 10,000 points. Lose them all and it is over.
 - **Escalation:** more and faster warheads each wave, and from wave 4 some split in the air (into three from wave 8). Spare ammunition and standing cities pay at the end of each wave.
@@ -126,7 +138,7 @@ The first of the three classics in the [pre-release plan](docs/pre-release-plan.
 
 ## v52 — Choke Point's opening ramp (2026-10-14)
 
-Item 2 of the [pre-release plan](docs/pre-release-plan.md), on Flak Battery's model: unlocks gated on the best wave ever reached and on runs started, never per run.
+Item 2 of the pre-release plan, on Flak Battery's model: unlocks gated on the best wave ever reached and on runs started, never per run.
 
 - **A first run opens on Node alone**, with Damage and Rate in the armory. **Breaker opens at wave 3 and Coil at wave 8**, a wave before Swarm and Phase first arrive, and they open *during* the run: the palette changes at once and a line at the top of the board says "Breaker unlocked". **Range and Splash join the armory from the second run.** Sever, Chain and Veterancy keep their win gates.
 - Locked classes and tracks stay on screen with what opens them ("Reach wave 3", "From your second run"), as the win-gated ones always have.
@@ -135,7 +147,7 @@ Item 2 of the [pre-release plan](docs/pre-release-plan.md), on Flak Battery's mo
 
 ## v51 — landscape deleted (2026-10-14)
 
-Item 1 of the [pre-release plan](docs/pre-release-plan.md). Every game is now portrait only, with one board per engine: `LAYOUT_TALL`, `relayout`, the transpose code, the shells' rotation handlers and the "Turned" banners are gone, along with the 26 tests that covered them.
+Item 1 of the pre-release plan. Every game is now portrait only, with one board per engine: `LAYOUT_TALL`, `relayout`, the transpose code, the shells' rotation handlers and the "Turned" banners are gone, along with the 26 tests that covered them.
 
 - **Nothing about play moved.** Each engine's portrait board became its only `LAYOUT`, unchanged. Choke Point's circuits are stored already stood on their end, and a test pins their lengths at what they have been since July. Hull Breach's ball speeds were tuned on the old 600px landscape floor, so that reference stays the number 600 and the crossing time is pinned.
 - **Three tests had only ever been checking the landscape board** and failed on the portrait one, where the game has actually been played since July. None was a game bug; each test was fixed to test what it says:
@@ -146,7 +158,7 @@ Item 1 of the [pre-release plan](docs/pre-release-plan.md). Every game is now po
 
 ## v50 — owner decisions answered (2026-10-14)
 
-The ten open decisions were answered (DECISIONS 2026-10-14). Two shipped in this build; the rest is planned in **[docs/pre-release-plan.md](docs/pre-release-plan.md)** — delete landscape, Choke Point's gradual unlock, then three new classics.
+The ten open decisions were answered (DECISIONS 2026-10-14). Two shipped in this build; the rest is planned in the pre-release plan (since finished) — delete landscape, Choke Point's gradual unlock, then three new classics.
 
 - **Flak Battery: the Refit block lists researched guns only.** Four "locked" chips on the first shop were first-run noise; the research screen is where locked guns are advertised. With only the standard cannon known, the block is gone.
 - **Choke Point: a press on the board builds on release, on the cell pressed.** Slide off and nothing is built, as every button has worked since v47. Landing a pending move works the same way. Parked since round 18; a render test now pins both halves.
@@ -1032,7 +1044,7 @@ the shop's tab strip rather than a card buried on another tab.
 
 **The PWA is finished** (2026-07-27: `shared/`, self-hosted fonts, portrait layouts, the cabinet, manifest + service worker — all done, verified offline). Since then 22 feedback rounds (v28–v49) have gone into the games, and the store path below has not moved. Rewritten 2026-10-13 so the next step is written down rather than implied.
 
-**Next: [docs/pre-release-plan.md](docs/pre-release-plan.md).** The owner decided on 2026-10-14 to hold off shipping until it is done. The Google Play path, for when that changes, in order:
+**The pre-release plan this waited on is finished (v61).** The owner decided on 2026-10-14 to hold off shipping until it was done. The Google Play path, for when that changes, in order:
 
 1. **Digital Asset Links — blocked on a hosting choice.** A TWA verifies the site by fetching `https://<host>/.well-known/assetlinks.json` from the **root of the host**. This app lives at `tiberiousdoom.github.io/Arcade/`, and this repo cannot serve the host root. Either create a separate `tiberiousdoom.github.io` user-site repo that serves only that file, or move to a custom domain. Without it the app still runs, but with a browser address bar across the top.
 2. **Bubblewrap** — `bubblewrap init --manifest <Pages URL>/manifest.webmanifest`, then build a signed `.aab`. The manifest already has the 512px and maskable icons it wants. **The signing keystore is the one thing that cannot be lost**; enrol in Play App Signing so Google holds the release key.

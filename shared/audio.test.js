@@ -58,9 +58,10 @@ function record(name) {
 const AIRBURST = ['launch', 'burst', 'intercept', 'split', 'impact', 'dry'];
 // Shield Wall's, held to the same two rules from its first build
 const SHIELD_WALL = ['march', 'laser', 'invaderDown', 'gunDown', 'chip', 'saucer', 'saucerDown'];
-const CHECKED = [...AIRBURST, ...SHIELD_WALL];
+const BULKHEAD = ['nudge', 'turnPlate', 'plate', 'weld', 'flood', 'deeper'];
+const CHECKED = [...AIRBURST, ...SHIELD_WALL, ...BULKHEAD];
 
-test('every Airburst and Shield Wall sound plays something', () => {
+test('every checked sound plays something', () => {
   for (const name of CHECKED) assert.ok(record(name).length > 0, `${name} started no voice`);
 });
 

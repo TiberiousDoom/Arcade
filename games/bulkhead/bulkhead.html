@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Bulkhead</title>
+<link rel="manifest" href="../../manifest.webmanifest">
+<meta name="theme-color" content="#0b1418">
+<link rel="icon" href="../../shared/icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../../shared/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Arcade">
+<link rel="stylesheet" href="../../shared/theme.css">
+<script type="module" src="../../shared/pwa.js"></script>
+<style>
+  /* Welding amber on a dark hull. */
+  :root{
+    --accent:#ffb347;
+    --accent-hot:#ffd08a;
+    --accent-ink:#241503;
+    --board-max:560px;
+  }
+</style>
+
+<div id="shell">
+  <header>
+    <div class="titles">
+      <a class="back" href="../../classics.html">&larr; Classics</a>
+      <h1>Bulk<span>head</span></h1>
+    </div>
+    <div class="meta">
+      <div>Depth <b id="uiDepth">1</b></div>
+      <div>Score <b id="uiScore">0</b></div>
+      <div>Welds <b id="uiWelds">0</b></div>
+      <div>Best <b id="uiBest">—</b></div>
+    </div>
+  </header>
+
+  <div id="stage">
+    <canvas id="cv" width="560" height="968"></canvas>
+    <div id="banner">
+      <h2>Bulkhead</h2>
+      <p id="hint">Drag to slide, tap to turn, flick down to drop. Fill a row to weld it, before the sea gets in.</p>
+      <button id="go">Begin</button>
+    </div>
+  </div>
+
+  <footer>
+    <span>Drag to slide</span>
+    <span>Tap to turn</span>
+    <span>Flick down to drop</span>
+    <span>Weld rows to hold the sea back</span>
+  </footer>
+</div>
+
+<script type="module">
+import * as E from './engine.js';
+import { makeFit } from '../../shared/fit.js';
+import { makeFx } from '../../shared/fx.js';
+import { makeBackdrop } from '../../shared/backdrop.js';
+import { glowStroke, glowDot, GLOW_PASSES_CHEAP } from '../../shared/glow.js';
+import { best, submit } from '../../shared/scores.js';
+import { makeAudio } from '../../shared/audio.js';
+import { makeMenu } from '../../shared/menu.js';
+import { buzz, prefs } from '../../shared/prefs.js';
+import { guardTaps } from '../../shared/tap.js';
+
+/* A press slid off a button is a cancel — see shared/tap.js. The board is a
+   gameplay surface and is left alone, as every game's is. */
+guardTaps();
+
+const GAME_ID = 'bulkhead';
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const TAU = Math.PI * 2;
+const reduce = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const $ = id => document.getElementById(id);
+
+const gfx = makeFx({ reduce, gravity: 420 });
+const audio = makeAudio();
+let floodedAt = -1;              // the plate count when the sea last broke in
+
+/* the engine never sees these — cosmetic particles, plus sound */
+const fx = {
+  move() { audio.nudge(); },
+  turn() { audio.turnPlate(); },
+  drop(rows) { if (rows > 1) kick.v = Math.min(9, 3 + rows * .3); buzz(10); },
+  lock(cells) {
+    audio.plate();
+    for (const [x, y] of cells) {
+      if (!cells.some(c => c[0] === x && c[1] === y + 1)) gfx.burst((x + .5) * C, (y + 1) * C, COL.placed, 2, 70);
+    }
+  },
+  weld(rows) { audio.weld(rows.length); buzz(rows.length > 2 ? [20, 30, 40] : 20); },
+  leak() { floodedAt = world.placed; kick.v = 12; gfx.hit(.6); audio.flood(); buzz([30, 40, 30]); },
+  depth() { audio.deeper(); },
+  over() { gfx.hit(.8); audio.die(); buzz([40, 60, 80]); },
+};
+
+const world = E.createWorld({ fx, seed: Date.now() & 0x7fffffff });
+const L = world.L;
+const W = L.W, H = L.H;
+cv.width = W; cv.height = H;
+document.documentElement.style.setProperty('--board-max', W + 'px');
+
+/* ---------- input ----------
+
+   One finger does everything, so the gestures are told apart by what only one
+   of them can be:
+
+     drag sideways   the plate follows the finger, a column per column's width
+     drag down       lowers it a row at a time, never placing it
+     flick down      drops it: decided at release, by speed, not distance
+     tap             turns it clockwise
+
+   A flick is read from the last FLICK_MS alone, so sliding a plate into line
+   and flicking it down can be one movement, and a finger that stops first
+   never drops by accident.
+
+   Each finger is its own gesture, so a second thumb can tap to turn while the
+   first is dragging. And a gesture belongs to the plate it began on: when that
+   plate locks, the same finger can go on sliding the next one but cannot lower,
+   turn or drop it. Without that, one flick too many places two plates. */
+const TAP_PX = 10, TAP_MS = 350;
+const FLICK_MS = 90, FLICK_SPEED = 0.6, FLICK_PX = 24;      // CSS px, px/ms
+const LIFT_MS = 70;              // a finger still for longer than this has stopped
+const fingers = new Map();
+/** One column of the board, in CSS pixels. */
+const cellPx = () => cv.getBoundingClientRect().width / W * L.CELL;
+const plateId = () => (world.plate ? world.plate.id : 0);
+
+const surface = $('stage');
+surface.addEventListener('pointerdown', e => {
+  // buttons and the menu panel work normally — see Shield Wall's note
+  if (e.target.closest('button, #menuPanel')) return;
+  e.preventDefault();
+  if (pause.paused || !world.running) return;
+  fingers.set(e.pointerId, {
+    plate: plateId(), axis: null, x0: e.clientX, y0: e.clientY, t0: e.timeStamp,
+    ax: e.clientX, ay: e.clientY, far: 0,
+    path: [{ x: e.clientX, y: e.clientY, t: e.timeStamp }],
+  });
+  try { surface.setPointerCapture(e.pointerId); } catch {}
+});
+
+function track(f, e) {
+  const { clientX: x, clientY: y } = e;
+  f.path.push({ x, y, t: e.timeStamp });
+  while (f.path.length > 2 && f.path[1].t < e.timeStamp - FLICK_MS) f.path.shift();
+  const dx = x - f.x0, dy = y - f.y0;
+  f.far = Math.max(f.far, Math.hypot(dx, dy));
+  if (!f.axis && f.far >= TAP_PX) {
+    f.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    // the first column comes a little early, or a short drag feels ignored
+    if (f.axis === 'x') f.ax = f.x0 - Math.sign(dx) * cellPx() * .35;
+  }
+  const size = cellPx();
+  if (f.axis === 'x') {
+    while (Math.abs(x - f.ax) >= size) {
+      const dir = Math.sign(x - f.ax);
+      // against a wall, start counting again from here so coming back is instant
+      if (!E.move(world, dir)) { f.ax = x; break; }
+      f.ax += dir * size;
+    }
+  } else if (f.axis === 'y' && f.plate === plateId()) {
+    while (y - f.ay >= size) { if (!E.lower(world)) { f.ay = y; break; } f.ay += size; }
+  }
+}
+surface.addEventListener('pointermove', e => {
+  const f = fingers.get(e.pointerId);
+  if (f && !pause.paused) track(f, e);
+});
+
+/** Was the finger moving fast and straight down as it left the glass? Speed is
+ *  taken up to its last movement, not to the lift: some screens report the lift
+ *  a frame or two late, and that would make a clean flick look slow. */
+function flicked(f, e) {
+  let i = f.path.length - 1;
+  while (i > 0 && f.path[i].x === f.path[i - 1].x && f.path[i].y === f.path[i - 1].y) i--;
+  const end = f.path[i];
+  if (e.timeStamp - end.t > LIFT_MS) return false;       // it had stopped
+  const from = f.path.find(p => p.t >= end.t - FLICK_MS);
+  const dx = end.x - from.x, dy = end.y - from.y;
+  return dy >= FLICK_PX && dy > Math.abs(dx) * 1.6 && dy / Math.max(1, end.t - from.t) >= FLICK_SPEED;
+}
+addEventListener('pointerup', e => {
+  const f = fingers.get(e.pointerId);
+  if (!f) return;
+  fingers.delete(e.pointerId);
+  if (pause.paused || !world.running || f.plate !== plateId()) return;
+  if (flicked(f, e)) E.drop(world);
+  else if (Math.max(f.far, Math.hypot(e.clientX - f.x0, e.clientY - f.y0)) < TAP_PX && e.timeStamp - f.t0 < TAP_MS) E.turn(world);
+});
+addEventListener('pointercancel', e => fingers.delete(e.pointerId));
+for (const ev of ['selectstart', 'contextmenu', 'dragstart']) {
+  surface.addEventListener(ev, e => e.preventDefault());
+}
+
+const KEYS = {
+  ArrowLeft: () => E.move(world, -1), KeyA: () => E.move(world, -1),
+  ArrowRight: () => E.move(world, 1), KeyD: () => E.move(world, 1),
+  ArrowDown: () => E.lower(world), KeyS: () => E.lower(world),
+  ArrowUp: (held) => { if (!held) E.turn(world); }, KeyW: (held) => { if (!held) E.turn(world); },
+  KeyZ: (held) => { if (!held) E.turn(world, -1); },
+  Space: (held) => { if (!held) E.drop(world); },
+};
+addEventListener('keydown', e => {
+  // with a banner or the menu up, the keys belong to its buttons
+  if (!KEYS[e.code] || !world.running || pause.paused) return;
+  e.preventDefault();
+  KEYS[e.code](e.repeat);
+});
+
+makeFit({ canvas: cv, stage: $('stage'), board: { w: W, h: H } });
+
+const pause = makeMenu({
+  stage: $('stage'),
+  host: document.querySelector('header'),
+  audio,
+  title: 'Bulkhead',
+  lore: 'The hull is open to the sea. Close it one section at a time.',
+  rows: [
+    ['Slide', 'Drag left or right. The plate follows your finger.'],
+    ['Turn', 'Tap anywhere.'],
+    ['Drop', 'Flick down. A slow drag down only lowers it.'],
+    ['Weld', 'Fill a row from wall to wall and it seals and goes.'],
+    ['The sea', 'It rises with every plate that welds nothing. When the gauge fills, a flooded row pushes in from below.'],
+  ],
+  notes: [
+    'The dashed outline shows where a plate will land.',
+    'Welding more rows at once pays more.',
+    'It gets faster, and the plates more awkward, every eight welds.',
+    'Keyboard: arrows, Up to turn, Z to turn back, Space to drop.',
+  ],
+});
+/* One life and a plate always falling, so leaving the app stops the run. */
+addEventListener('visibilitychange', () => {
+  if (document.hidden && world.running && !pause.paused) { fingers.clear(); pause.pause(); }
+});
+
+/* ---------- banner ---------- */
+function showBanner(h, p, btn) {
+  $('banner').classList.remove('hide');
+  $('banner').querySelector('h2').textContent = h;
+  $('hint').innerHTML = p;
+  $('go').textContent = btn;
+}
+$('go').addEventListener('click', () => {
+  if (world.over) E.resetGame(world, Date.now() & 0x7fffffff);
+  world.running = true;
+  floodedAt = -1;
+  fingers.clear();
+  gfx.clear();                   // don't let the end's flash bleed into a new run
+  $('banner').classList.add('hide');
+  sync();
+});
+
+/* ---------- loop ---------- */
+let last = performance.now();
+let wasOver = false;
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, 1 / 30);
+  last = now;
+
+  if (!pause.paused) {
+    const seam = world.weld;
+    E.step(world, dt);
+    if (seam) seamSparks(seam);
+    if (seam && !world.weld) onWelded(seam);
+    gfx.step(dt, 1.8);
+    kick.v = Math.max(0, kick.v - dt * 50);
+  }
+  if (world.over && !wasOver) onOver();
+  wasOver = world.over;
+  sync();
+  draw();
+  requestAnimationFrame(frame);
+}
+
+/** Sparks off the torch as it runs along each row. */
+function seamSparks({ rows, t }) {
+  const x = Math.min(1, t / E.WELD_TIME) * L.WELL;
+  for (const y of rows) gfx.burst(x, (y + .5) * C, COL.hot, 3, 190);
+}
+function onWelded({ rows }) {
+  if (!prefs.numbers) return;
+  const pts = E.WELD_SCORE[rows.length] * E.depthOf(world.welds - rows.length);
+  gfx.text(L.WELL / 2, (rows[0] + .5) * C, '+' + pts, COL.hot, 1);
+}
+
+function onOver() {
+  fingers.clear();
+  const r = submit(GAME_ID, world.score, `Depth ${world.depth}`);
+  syncBest();
+  const score = `<b style="color:var(--accent)">${world.score}</b>`;
+  showBanner(floodedAt === world.placed ? 'The sea is in' : 'The hull is full',
+    r.record ? `New best: ${score}, at depth ${world.depth}`
+      : `Score ${score} · depth ${world.depth} · best ${r.best}`,
+    'Play again');
+}
+
+function syncBest() {
+  const b = best(GAME_ID);
+  $('uiBest').textContent = b ? b.score : '—';
+}
+/* Called every frame; the HUD is only touched when a number changes. */
+const hud = {};
+function show(id, v) { if (hud[id] !== v) { hud[id] = v; $(id).textContent = v; } }
+function sync() {
+  show('uiDepth', world.depth);
+  show('uiScore', world.score);
+  show('uiWelds', world.welds);
+}
+
+/* ---------- art (lifted verbatim by tools/art-bench.mjs) ----------
+
+   Everything from here to the end marker is the game's drawing, and the art
+   bench builds itself from exactly this text — so it depends only on: ctx, W,
+   H, L, world, gfx, prefs, reduce, E, TAU, shared/backdrop.js and the glow.js
+   primitives. Keep it that way, or the bench stops building.
+
+   Three rules, from DECISIONS 2026-12-27. A plate is ONE outline, with no lines
+   between its cells. Colour says what state a plate is in, never which shape it
+   is: bright while falling, dim once placed, sea-blue if the sea brought it,
+   white while welding. And nothing here is a cube, because plates are nobody's
+   craft. */
+const C = L.CELL;
+const COL = {
+  falling: '#ff9430',                 // glows up to amber; paler goes yellow
+  placed: '#a8783c',
+  sea: '#4aa3d8',
+  hot: '#fff6e0',
+  alarm: '#ff6a4a',
+};
+const BODY = { falling: '#3a2710', placed: '#221a10', sea: '#0d2a3c' };
+/* The falling plate's glow, with less stacked on its core than the default so
+   it keeps its colour. */
+const FALL_PASSES = [[6, .08], [3, .16], [1, 1]];
+const INSET = 3;                  // the gap between a plate and its cell's edge
+
+/** Trace the outline of a group of cells as one shape. `same(x, y)` says
+ *  whether a cell belongs to it. Each side runs on through its own plate,
+ *  stops short at an outside corner and reaches in at an inside one. */
+function outline(c, cells, same, S = C, inset = INSET) {
+  const end = (beside, diagonal) => (!beside ? inset : diagonal ? -inset : 0);
+  for (const [x, y] of cells) {
+    const x0 = x * S, y0 = y * S, x1 = x0 + S, y1 = y0 + S;
+    const l = same(x - 1, y), r = same(x + 1, y), u = same(x, y - 1), d = same(x, y + 1);
+    const ul = same(x - 1, y - 1), ur = same(x + 1, y - 1), dl = same(x - 1, y + 1), dr = same(x + 1, y + 1);
+    if (!u) { c.moveTo(x0 + end(l, ul), y0 + inset); c.lineTo(x1 - end(r, ur), y0 + inset); }
+    if (!d) { c.moveTo(x0 + end(l, dl), y1 - inset); c.lineTo(x1 - end(r, dr), y1 - inset); }
+    if (!l) { c.moveTo(x0 + inset, y0 + end(u, ul)); c.lineTo(x0 + inset, y1 - end(d, dl)); }
+    if (!r) { c.moveTo(x1 - inset, y0 + end(u, ur)); c.lineTo(x1 - inset, y1 - end(d, dr)); }
+  }
+}
+/** The plate's metal: each cell filled to its neighbour, so there is no seam. */
+function metal(c, cells, same, S = C, inset = INSET) {
+  for (const [x, y] of cells) {
+    const l = same(x - 1, y) ? 0 : inset, r = same(x + 1, y) ? 0 : inset;
+    const u = same(x, y - 1) ? 0 : inset, d = same(x, y + 1) ? 0 : inset;
+    c.rect(x * S + l, y * S + u, S - l - r, S - u - d);
+  }
+}
+/** Rivets go at a plate's ends, not in every cell: one in each would draw the
+ *  tiles the outline is there to avoid. */
+const isEnd = (x, y, same) =>
+  (same(x - 1, y) + same(x + 1, y) + same(x, y - 1) + same(x, y + 1)) <= 1;
+
+function plateArt(g, cells, same, col, body, { S = C, width = 2.4, passes, inset = INSET, rivets = true } = {}) {
+  g.fillStyle = body;
+  g.beginPath(); metal(g, cells, same, S, inset); g.fill();
+  glowStroke(g, c => outline(c, cells, same, S, inset), col, width, passes);
+  if (!rivets) return;
+  g.fillStyle = col;
+  const rivet = (x, y) => { g.beginPath(); g.arc((x + .5) * S, (y + .5) * S, S * .07, 0, TAU); g.fill(); };
+  const ends = cells.filter(([x, y]) => isEnd(x, y, same));
+  for (const [x, y] of ends) rivet(x, y);
+  // a square plate has no ends: one in the middle
+  if (!ends.length) {
+    const mean = (k) => cells.reduce((n, c) => n + c[k], 0) / cells.length;
+    rivet(mean(0), mean(1));
+  }
+}
+const member = (cells) => {
+  const set = new Set(cells.map(String));
+  return (x, y) => set.has(x + ',' + y);
+};
+
+/* The well and everything placed in it change only when a plate lands, so both
+   are painted once and stamped. */
+const scenery = makeBackdrop(ctx, W, H);
+const pile = makeBackdrop(ctx, W, H);
+const NEXT_Y = 44, NEXT_H = 96;                       // the next plate's window
+const GAUGE = { x: L.WELL + 24, y: 206, w: L.SIDE - 40, h: H - 206 - 18 };
+
+function paintScenery(g) {
+  g.fillStyle = '#070d10'; g.fillRect(0, 0, W, H);
+  const light = g.createLinearGradient(0, 0, 0, H);
+  light.addColorStop(0, '#13222a'); light.addColorStop(1, '#081014');
+  g.fillStyle = light; g.fillRect(0, 0, L.WELL, H);
+  // faint column lines, for judging a drop; no row lines, so it isn't a grid
+  g.strokeStyle = 'rgba(140,175,190,.075)'; g.lineWidth = 1;
+  g.beginPath();
+  for (let x = 1; x < L.COLS; x++) { g.moveTo(x * C + .5, 0); g.lineTo(x * C + .5, H); }
+  g.stroke();
+  // the ship's ribs behind the well
+  for (let y = 121; y < H; y += 242) {
+    g.fillStyle = 'rgba(120,160,175,.05)'; g.fillRect(0, y - 7, L.WELL, 14);
+    g.fillStyle = 'rgba(150,185,200,.13)';
+    for (let x = 22; x < L.WELL; x += 44) { g.beginPath(); g.arc(x, y, 2.4, 0, TAU); g.fill(); }
+  }
+  // the hull itself: the frame down the right of the well, and the floor
+  g.fillStyle = '#1d2f37'; g.fillRect(L.WELL, 0, 6, H);
+  g.fillStyle = '#2f4853'; g.fillRect(L.WELL, 0, 2, H);
+  g.fillStyle = '#93a9b1';
+  g.font = "700 17px 'Chivo Mono', monospace"; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('NEXT', L.WELL + 6 + (L.SIDE - 6) / 2, 24);
+  g.fillText('SEA', L.WELL + 6 + (L.SIDE - 6) / 2, 182);
+}
+
+function paintPile(g) {
+  const seen = new Map();
+  for (let y = 0; y < L.ROWS; y++) for (let x = 0; x < L.COLS; x++) {
+    const id = world.grid[y][x];
+    if (!id) continue;
+    if (!seen.has(id)) seen.set(id, []);
+    seen.get(id).push([x, y]);
+  }
+  for (const [id, cells] of seen) {
+    const same = (x, y) => y >= 0 && y < L.ROWS && world.grid[y][x] === id;
+    const flooded = id < 0;
+    plateArt(g, cells, same, flooded ? COL.sea : COL.placed, flooded ? BODY.sea : BODY.placed,
+      { width: 2, passes: GLOW_PASSES_CHEAP, rivets: !flooded });
+    if (!flooded) continue;
+    // water standing in it
+    g.strokeStyle = 'rgba(120,200,240,.5)'; g.lineWidth = 2;
+    g.beginPath();
+    for (const [x, y] of cells) {
+      g.moveTo(x * C + 9, (y + .5) * C);
+      g.quadraticCurveTo(x * C + 16, (y + .5) * C - 6, x * C + 22, (y + .5) * C);
+      g.quadraticCurveTo(x * C + 28, (y + .5) * C + 6, x * C + 35, (y + .5) * C);
+    }
+    g.stroke();
+  }
+}
+
+const kick = { v: 0 };            // how far the board is knocked down, in px
+
+function draw() {
+  ctx.fillStyle = '#070d10'; ctx.fillRect(0, 0, W, H);
+  ctx.save();
+  if (!reduce) ctx.translate(0, kick.v * prefs.shake);
+  scenery('hull', paintScenery);
+  pile(world.rev, paintPile);
+  if (world.weld) drawSeam(world.weld);
+  else if (world.plate) drawPlate(world.plate);
+  drawNext();
+  drawSea();
+  gfx.draw(ctx);
+  ctx.restore();
+  if (gfx.flash > 0) {
+    ctx.fillStyle = `rgba(74,163,216,${gfx.flash * .3})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+}
+
+function drawPlate(p) {
+  // where it will land, under it: dashed and unlit, so it is never mistaken
+  // for a plate
+  const to = E.landing(world);
+  if (to.y > p.y) {
+    const g = E.cellsOf(to);
+    ctx.save();
+    ctx.setLineDash([7, 6]);
+    ctx.strokeStyle = 'rgba(255,190,100,.6)'; ctx.lineWidth = 2;
+    ctx.beginPath(); outline(ctx, g, member(g)); ctx.stroke();
+    ctx.restore();
+  }
+  const cells = E.cellsOf(p);
+  plateArt(ctx, cells, member(cells), COL.falling, BODY.falling, { passes: FALL_PASSES });
+}
+
+/** The torch runs along the row; what it has passed is white-hot. */
+function drawSeam({ rows, t }) {
+  const k = Math.min(1, t / E.WELD_TIME), x = k * L.WELL;
+  for (const y of rows) {
+    ctx.fillStyle = 'rgba(255,240,210,.85)';
+    ctx.fillRect(0, y * C + 3, reduce ? L.WELL : x, C - 6);
+    if (reduce) continue;
+    glowStroke(ctx, c => { c.moveTo(0, (y + .5) * C); c.lineTo(x, (y + .5) * C); }, COL.falling, 5, GLOW_PASSES_CHEAP);
+    glowDot(ctx, x, (y + .5) * C, 11, COL.hot);
+  }
+}
+
+function drawNext() {
+  const cells = E.shape(world.next, 0);
+  const xs = cells.map(c => c[0]), ys = cells.map(c => c[1]);
+  const S = 15.5;
+  const mid = (v) => (Math.min(...v) + Math.max(...v) + 1) / 2 * S;
+  ctx.save();
+  ctx.translate(L.WELL + 6 + (L.SIDE - 6) / 2 - mid(xs), NEXT_Y + NEXT_H / 2 - mid(ys));
+  plateArt(ctx, cells, member(cells), COL.falling, BODY.falling, { S, width: 1.8, passes: GLOW_PASSES_CHEAP, inset: 1.5 });
+  ctx.restore();
+}
+
+/** The sea outside, as a sight glass: a mark for each plate it will take. */
+function drawSea() {
+  const { x, y, w, h } = GAUGE, level = E.seaLevel(world), n = E.leakAt(world.depth);
+  const close = n - world.sea <= 3;
+  const col = close ? COL.alarm : COL.sea;
+  ctx.fillStyle = '#081318'; ctx.fillRect(x, y, w, h);
+  const top = y + h * (1 - level);
+  if (level > 0) {
+    ctx.fillStyle = close ? '#5a2418' : '#17486a';
+    const t = reduce ? 0 : performance.now() / 420;
+    ctx.beginPath();
+    ctx.moveTo(x, y + h);
+    for (let i = 0; i <= 6; i++) ctx.lineTo(x + w * i / 6, top + Math.sin(t + i * 1.1) * 2.5);
+    ctx.lineTo(x + w, y + h);
+    ctx.closePath(); ctx.fill();
+    glowStroke(ctx, c => { c.moveTo(x + 2, top); c.lineTo(x + w - 2, top); }, col, 2.4, GLOW_PASSES_CHEAP);
+  }
+  ctx.strokeStyle = 'rgba(147,169,177,.4)'; ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  for (let i = 1; i < n; i++) { ctx.moveTo(x, y + h * i / n); ctx.lineTo(x + 8, y + h * i / n); }
+  ctx.stroke();
+  glowStroke(ctx, c => c.rect(x, y, w, h), col, 1.6, GLOW_PASSES_CHEAP, close ? 1 : .6);
+}
+/* ---------- end art ---------- */
+
+syncBest();
+sync();                      // makeFit already performed the first fit
+requestAnimationFrame(frame);
+</script>

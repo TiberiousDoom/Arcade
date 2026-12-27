@@ -12,6 +12,7 @@ are no accounts, ads, tracking, or network calls of any kind.
 | **Choke Point** | A grid tower defense. Build auto-firing towers along a fixed route, let them level themselves by fighting, and spend the run's scrap on a permanent armory. |
 | **Airburst** | Warheads fall on six cities. Tap the sky ahead of them and the nearest battery bursts an interceptor there; catch the splitting ones high. |
 | **Shield Wall** | A formation marches down in ranks. A stick in one corner, a fire button in the other: shoot from the gaps, shelter behind the bunkers, and watch them wear away under both sides' fire. |
+| **Bulkhead** | Plates fall into an open hull. Drag, tap and flick them into place and weld full rows shut, because every plate that seals nothing lets the sea rise. |
 | **Hull Breach** | A brick-breaker where the paddle is your aim: where the ball lands across it decides the angle it leaves. Back rows take three hits. |
 | **Feedline** | A lengthening wire on a grid. Longer and faster with every meal; you may cross where your tail is leaving, and the gold bonus won't wait. |
 
@@ -51,7 +52,7 @@ node --test games/flak-battery/render-test.mjs
 
 ```
 index.html          cabinet: Flak Battery, Choke Point
-classics.html       cabinet: Feedline, Hull Breach, Airburst, Shield Wall
+classics.html       cabinet: Feedline, Hull Breach, Airburst, Shield Wall, Bulkhead
 manifest.webmanifest, sw.js    PWA: installable, offline
 games/<name>/       engine.js (pure logic) + a shell (rendering, input, loop)
 shared/             theme, fit-to-screen, particles, fonts, icons

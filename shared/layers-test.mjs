@@ -21,7 +21,7 @@ function run(g, frames, t = 1000) {
 const blits = (g, size) => g.stamps[size] || 0;
 const reset = (g) => { for (const k in g.stamps) delete g.stamps[k]; };
 
-for (const game of ['airburst', 'choke-point', 'feedline', 'flak-battery', 'hull-breach', 'shield-wall']) {
+for (const game of ['airburst', 'choke-point', 'feedline', 'flak-battery', 'hull-breach', 'shield-wall', 'bulkhead']) {
   test(`${game} draws with real offscreen canvases`, async () => {
     const g = await boot(game);
     run(g, 120);
@@ -29,9 +29,9 @@ for (const game of ['airburst', 'choke-point', 'feedline', 'flak-battery', 'hull
   });
 }
 
-/* One backdrop blit per frame, at the board's size. Zero would mean the shell
+/* One backdrop blit per frame (two for Bulkhead, whose placed plates are cached the same way), at the board's size. Zero would mean the shell
    fell back to repainting the scenery live, on a phone, every frame. */
-for (const [game, size] of [['airburst', '600x1100'], ['shield-wall', '600x1100'], ['hull-breach', null], ['choke-point', null]]) {
+for (const [game, size, layers = 1] of [['airburst', '600x1100'], ['shield-wall', '600x1100'], ['hull-breach', null], ['choke-point', null], ['bulkhead', null, 2]]) {
   test(`${game} paints its scenery once and blits it each frame`, async () => {
     const g = await boot(game);
     let t = run(g, 5);
@@ -39,7 +39,7 @@ for (const [game, size] of [['airburst', '600x1100'], ['shield-wall', '600x1100'
     const key = size || `${cv.width}x${cv.height}`;
     reset(g);
     run(g, 10, t);
-    assert.equal(blits(g, key), 10, `backdrop blits of ${key}: ${JSON.stringify(g.stamps)}`);
+    assert.equal(blits(g, key), 10 * layers, `backdrop blits of ${key}: ${JSON.stringify(g.stamps)}`);
     assert.deepEqual(g.errors, []);
   });
 }

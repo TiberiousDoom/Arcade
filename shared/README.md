@@ -37,7 +37,7 @@ duplicated it (not designed up front — see [docs/DECISIONS.md](../docs/DECISIO
 - **[resume.js](resume.js)** — storage for mid-run saves. The *engines* own what
   a snapshot is (`snapshot`/`hydrate`); this only handles keys, build-stamping
   and the fact that localStorage may throw. Used by Flak Battery, Hull Breach,
-  Choke Point, Airburst and Shield Wall; **not** Feedline, which is one-life score-attack.
+  Choke Point, Airburst and Shield Wall; **not** Feedline or Bulkhead, which are one-life.
 - **[glow.js](glow.js)** — the vector/CRT art primitives: `glowStroke` (the
   multi-pass emissive stroke everything else is built on), `glowDot`, `inkDot`,
   `extrude`/`extrudeDisc`/`extrudeRect`, `fadeFrame` and `scanlines`. Piloted on
