@@ -1,6 +1,6 @@
 # STATUS
 
-Last updated: 2026-12-27 (v66 — Flak Battery's new look; the approved overhaul is complete)
+Last updated: 2026-12-27 (v67 — the field guide)
 
 ## Read this first
 
@@ -24,6 +24,20 @@ Serve the repo first — the shells use ES modules, so `file://` won't work:
 - **Choke Point** ([games/choke-point/choke-point.html](games/choke-point/choke-point.html)) — playable and complete, and **winnable**: grid tower-defense, four tower classes (node/breaker/coil, plus Sever earned on Medium) that level themselves from combat XP, a persistent per-class armory of six tracks, five circuits and three difficulties all earned by winning, components economy, core integrity, per-tower targeting priority, lossless rotation. Tap or drag to build; tap or drag a built tower to move it.  Verified in a browser (build/economy, wave spawn+clear, kills, leaks→game over, score persistence, transpose rotation + pause, upgrade popup, audio mute), and played on a phone each round — touch build/move and the portrait transpose are the primary path.
 
 **All tests pass** — run them with `node --test games/*/engine.test.js shared/*.test.js` (logic) and `node --test games/*/render-test.mjs games/*/resume-test.mjs shared/*-test.mjs` (shells and cabinets, after `npm install --no-save jsdom canvas`). The counts move every build, so they are in each build's notes rather than here.
+
+## v67 — The field guide (2026-12-27)
+
+The in-game wiki the owner planned the 3D models for ([wiki/](wiki/index.html)).
+
+- **29 machines**, each with a picture of its 3D model, its numbers, how to fight or use it, and what its parts are. The five guns also show two and three barrels.
+- **Below the pictures**: special waves and power-ups for Flak Battery, difficulty and the armory for Choke Point.
+- **Opened from** both pause menus and the invasion cabinet. Reading it mid-run costs nothing: leaving the game saves the run.
+- **It replaced `briefing.html`**, whose content it holds.
+- **The models moved into the repo** (`tools/models/`) with the script that photographs them. Players only download the pictures: 39 files, about 690 KB, all available offline.
+
+**Open:** the pictures are fetched again with every update, like everything else in the offline list. If updates feel slow on a phone, give them a cache of their own.
+
+**Not built:** turning the models in 3D from the guide. It would add about 600 KB of three.js; the pictures were the agreed version.
 
 ## v66 — Flak Battery's new look (2026-12-27)
 

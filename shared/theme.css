@@ -250,6 +250,13 @@ button:disabled{transform:none}
 .menuSettings label{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--bone)}
 .menuSettings input[type=range]{flex:1}
 .menuSettings .settingNote{font-size:10px;color:var(--dim);line-height:1.5}
+/* A link out to a page (the field guide): a row the size of a button. */
+.menuSettings a{
+  display:flex;align-items:center;min-height:48px;padding:10px 14px;
+  border:1px solid var(--line);border-radius:var(--btn-radius);background:#12222a;
+  font-size:12px;font-weight:600;color:var(--bone);text-decoration:none;
+}
+@media (hover: hover) { .menuSettings a:hover{background:#18303a;border-color:var(--dim)} }
 /* Destructive settings buttons — Choke Point's "Reset armory", Flak Battery's
    "Reset research". Both throw away every run's worth of permanent progress, so
    they get a thumb-sized target and a look that is plainly not the accent

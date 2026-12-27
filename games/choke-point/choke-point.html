@@ -1384,6 +1384,8 @@ fitStage = makeFit({ canvas: cv, stage: $('stage'), board });
 const settingsEl = document.createElement('div');
 settingsEl.className = 'menuSettings';
 settingsEl.innerHTML =
+  // `pagehide` saves the run on the way out, so reading this mid-run costs nothing
+  `<a href="../../wiki/index.html#choke-point">Field guide: every enemy and tower &rarr;</a>` +
   `<p class="settingNote" id="diffNote"></p>` +
   `<button type="button" id="wipeArmory">Reset armory</button>`;
 

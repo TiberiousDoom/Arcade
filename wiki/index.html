@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Field guide</title>
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#0b1418">
+<link rel="icon" href="../shared/icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../shared/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Arcade">
+<link rel="stylesheet" href="../shared/theme.css">
+<script type="module" src="../shared/pwa.js"></script>
+<style>
+  /* The in-game wiki for the two invasion games. The words are in entries.js,
+     the pictures in img/ (made by tools/models/shoot.mjs), and every number is
+     read from the engines when the page opens. */
+  :root{--board-max:860px}
+  body{height:auto;min-height:100%;overflow-x:hidden;overflow-y:auto;padding-top:0}
+  #page{width:100%;min-width:0;max-width:var(--board-max);display:flex;flex-direction:column;gap:22px}
+  [hidden]{display:none !important}
+
+  /* always in reach: the installed app has no browser back button */
+  .bar{position:sticky;top:0;z-index:2;background:var(--void);border-bottom:1px solid var(--line);
+    padding:calc(8px + env(safe-area-inset-top,0px)) 0 8px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .bar a{display:flex;align-items:center;min-height:44px;font-size:12px;color:var(--bone);text-decoration:none}
+  .bar a:last-child{color:#93a7ac}
+  h1{font-family:'Archivo Black',sans-serif;font-size:clamp(24px,7vw,34px);line-height:1.05;letter-spacing:-.02em;text-transform:none}
+  h2{font-family:'Archivo Black',sans-serif;font-size:18px;line-height:1.2}
+  h3{font:600 13px/1.3 'Chivo Mono',monospace;color:var(--accent);margin-top:10px}
+  p{font-size:13px;line-height:1.6;max-width:62ch}
+  .soft{color:#93a7ac}
+  main{display:flex;flex-direction:column;gap:26px}
+  section{display:flex;flex-direction:column;gap:10px}
+
+  .tabs{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line)}
+  .tabs a{display:flex;align-items:center;justify-content:center;min-height:48px;font-size:13px;font-weight:600;color:#93a7ac;text-decoration:none}
+  .tabs a[aria-current]{background:var(--bone);color:var(--void)}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:10px}
+  .grid a{display:flex;flex-direction:column;background:var(--deep);color:inherit;text-decoration:none}
+  .grid img,.shot{display:block;width:100%;height:auto;aspect-ratio:4/3;background:#3f5654}
+  .grid b{padding:9px 10px 2px;font-size:13px;font-weight:700}
+  .grid span{padding:0 10px 11px;font-size:11px;line-height:1.45;color:#93a7ac}
+  a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  @media (hover:hover){ .grid a:hover{background:#18303a} }
+
+  .barrels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:-26px;border:1px solid var(--line);border-top:0}
+  .barrels button{min-height:48px;padding:0 4px;border:0;background:var(--deep);color:#93a7ac;font:600 12px 'Chivo Mono',monospace;cursor:pointer}
+  .barrels button[aria-pressed=true]{background:var(--bone);color:var(--void)}
+
+  /* two columns on a wide screen, one on a phone */
+  .facts{display:grid;gap:22px}
+  @media (min-width:700px){ .facts{grid-template-columns:1fr 1fr;gap:28px} }
+  .scroll{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:12px;line-height:1.4}
+  th,td{padding:7px 0 7px 12px;border-bottom:1px solid var(--line);text-align:right;font-weight:600;font-variant-numeric:tabular-nums;vertical-align:top}
+  th:first-child,td:first-child{padding-left:0;text-align:left;font-weight:400;color:#93a7ac}
+  thead th{color:#93a7ac;font-weight:400}
+  .see{display:flex;flex-wrap:wrap;gap:8px}
+  .see a,.turn a{display:flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--line);color:var(--bone);font-size:12px;text-decoration:none}
+  .turn{display:flex;justify-content:space-between;gap:10px}
+  .notes{display:flex;flex-direction:column}
+  .notes>div{padding:11px 0;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:3px}
+  .notes b{font-size:13px}
+  .notes i{font-style:normal;font-size:12px;line-height:1.5;color:#93a7ac}
+  footer{font-size:11px;line-height:1.6;color:var(--dim)}
+</style>
+
+<div id="page">
+  <nav class="bar"><a id="back" href="#"></a><a id="play" href="#"></a></nav>
+  <main id="list"></main>
+  <main id="entry" hidden></main>
+  <footer id="foot"></footer>
+</div>
+
+<script type="module">
+import * as Flak from '../games/flak-battery/engine.js';
+import * as Choke from '../games/choke-point/engine.js';
+import { GROUPS, POWERUP_TIPS, TRACKS } from './entries.js';
+import { BUILD_LABEL } from '../shared/version.js';
+
+const $ = id => document.getElementById(id);
+const GAMES = {
+  'flak-battery': { name: 'Flak Battery', href: '../games/flak-battery/flak-battery.html', accent: '#c9a227' },
+  'choke-point': { name: 'Choke Point', href: '../games/choke-point/choke-point.html', accent: '#6fb7e8' },
+};
+
+/* ---------- numbers, all of them from the engines ---------- */
+
+const pct = v => `${Math.round(v * 100)}%`;
+const num = v => String(+v.toFixed(2));
+const cells = px => `${+(px / Choke.CELL).toFixed(1)} cells`;
+const table = (rows, head) => `<div class="scroll"><table>${head ? `<thead><tr>${head.map(h => `<th scope="col">${h}</th>`).join('')}</tr></thead>` : ''}<tbody>${
+  rows.filter(Boolean).map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+
+const craftFacts = (id) => {
+  const K = Flak.KIND[id], first = Flak.KIND_UNLOCK[id] ?? 1, hp = w => Math.max(1, Math.round(K.hp * Flak.hpScale(w)));
+  return table([
+    ['First seen', `wave ${first}`],
+    ['Health when first seen', hp(first)], ['Health at wave 30', hp(30)],
+    K.regen && ['Repairs', `${num(K.regen)} a second`],
+    K.railBonus && ['Railgun damage', `${num(K.railBonus)}×`],
+    K.carries && ['Drops something', pct(Flak.DROP_CHANCE)],
+    K.shield && ['Shield covers', `${Math.round(Flak.SHIELD_ARC * 360 / Math.PI)}° at the front`],
+    ['Pays', `${K.scrap} scrap`], ['Score', K.score],
+  ]);
+};
+const gunFacts = (id) => {
+  const G = Flak.GUN_TYPES[id];
+  return table([
+    ['Damage', `${num(G.dmg)}×`], ['Time between shots', `${num(G.rate)}×`], ['Round speed', `${num(G.spd)}×`],
+    ['Passes through', G.pierce ? `${G.pierce} craft` : 'nothing'],
+    G.arc && ['Arms after', `${Flak.MORTAR_ARM}px of flight`],
+    ['Second barrel', `${Flak.BARREL_COST[0]} scrap`], ['Third barrel', `${Flak.BARREL_COST[1]} scrap`],
+    ['Unlock', Flak.GUN_RP[id] ? `wave ${Flak.RESEARCH_UNLOCK[id]}, ${Flak.GUN_RP[id]} RP` : 'yours from the start'],
+  ]) + '<p class="soft">The first three are measured against the cannon, before upgrades.</p>';
+};
+const enemyFacts = (id) => {
+  const T = Choke.ENEMY_TYPES[id];
+  return table([
+    ['First seen', `wave ${Choke.ENEMY_UNLOCK[id]}`], ['Health', T.hp],
+    ['Speed', `${cells(T.speed)} a second`],
+    T.armor && ['Taken off each hit', T.armor],
+    T.splashResist && ['Blast damage taken', pct(1 - T.splashResist)],
+    T.slowImmune && ['Can be slowed', 'no'],
+    T.heals && ['Repairs', `${T.heals} a second`], T.heals && ['Within', cells(Choke.HEAL_RADIUS)],
+    T.deploys && ['Lets out', `${T.deployCount} every ${num(T.deployEvery)}s`],
+    T.deploys && ['Spills when destroyed', Math.floor(T.deployCount / 2)],
+    ['Pays', `${T.bounty} component${T.bounty > 1 ? 's' : ''}`],
+  ]) + '<p class="soft">Health is at wave 1 on Easy. It climbs as waves go on.</p>';
+};
+/** What opens a class or an armory track, in words. */
+const needs = (u) => !u ? 'yours from the start'
+  : u.best ? `reach wave ${u.best}` : u.runs ? `from run ${u.runs}`
+  : u.difficulty ? `hold a circuit on ${Choke.DIFFICULTIES[u.difficulty].name}` : 'hold one circuit on all three difficulties';
+const towerFacts = (id) => {
+  const T = Choke.TOWER_TYPES[id], at = level => Choke.stats(null, { type: id, level }), a = at(1), b = at(Choke.MAX_LEVEL);
+  const both = (label, f) => [label, f(a), f(b)];
+  return table([
+    both('Damage', s => num(s.dmg)), both('Seconds between shots', s => num(s.rate)),
+    both('Reach', s => cells(s.range)), both('Blast', s => cells(s.splash)),
+  ], ['', 'Level 1', `Level ${Choke.MAX_LEVEL}`]) + table([
+    ['First one costs', `${T.cost} components`],
+    T.base.slow && ['Slows by', `${pct(T.base.slow)} for ${num(T.base.slowDur)}s`],
+    T.base.slow && ['Slowed targets take', `${pct(Choke.SLOW_BRITTLE - 1)} more`],
+    T.mark && ['Mark lasts', `${num(T.markDur)}s`], T.mark && ['Marked targets take', `${pct(T.mark - 1)} more`],
+    ['Cheap to upgrade', TRACKS[T.spec][0]], ['Dear to upgrade', TRACKS[T.weak][0]],
+    ['Unlock', needs(Choke.CLASS_UNLOCK[id])],
+  ]);
+};
+
+/* ---------- the entries, engine and words joined ---------- */
+
+const SOURCE = { fleet: [Flak.KIND, craftFacts], battery: [Flak.GUN_TYPES, gunFacts], force: [Choke.ENEMY_TYPES, enemyFacts], towers: [Choke.TOWER_TYPES, towerFacts] };
+const ALL = new Map();
+for (const g of GROUPS) for (const [id, e] of Object.entries(g.items)) {
+  const [data, facts] = SOURCE[g.id] || [];
+  ALL.set(id, { ...e, id, group: g, game: e.game || g.game, name: e.name || data[id].name, is: e.is || `${data[id].blurb.replace(/\.$/, '')}.`, facts, barrels: g.id === 'battery' });
+}
+const pic = (file, alt, lazy) => `<img class="shot" src="img/${file}.webp" width="720" height="540" alt="${alt}"${lazy ? ' loading="lazy"' : ''}>`;
+
+/* ---------- the reference sections under the pictures ---------- */
+
+const notes = items => `<div class="notes">${items.map(([name, text, small]) => `<div><b>${name}</b><i>${text}</i>${small ? `<i>${small}</i>` : ''}</div>`).join('')}</div>`;
+const EXTRA = {
+  'flak-battery': () => {
+    const share = k => Flak.DROP_TABLE.filter(d => d === k).length / Flak.DROP_TABLE.length;
+    return `<section id="waves"><h2>Special waves</h2>
+      <p class="soft">One comes every ${Flak.SET_PIECE_EVERY} waves, in this order, then round again. The shop says what is next.</p>${
+      notes(Flak.SET_PIECES.map((p, i) => { const w = (i + 1) * Flak.SET_PIECE_EVERY; return [p.name, `${p.brief} ${p.counter}`, `First at wave ${w}: ${Flak.scoutWave(w).total} craft, ${Flak.setPieceBonus(w)} bonus scrap`]; }))}
+      <p class="soft">From wave ${Flak.VARIED_FROM} the waves between them change too.</p>${
+      notes(Flak.LINEUPS.filter(l => l.brief).map(l => [l.name, `${l.brief} ${l.counter}`]))}</section>
+    <section id="powerups"><h2>Power-ups</h2>
+      <p class="soft">A destroyed cargo pod drops one about ${pct(Flak.DROP_CHANCE)} of the time. Stand under the crate to catch it, or spend ${Flak.PICKUP_HITS} rounds to open it in the air. Drops can be switched off in the pause menu.</p>${
+      notes(Flak.POWERUP_KEYS.map(k => { const P = Flak.POWERUPS[k]; return [P.name, `${P.blurb}. ${POWERUP_TIPS[k]}`, `${P.dur ? `Lasts ${P.dur}s` : 'Works at once'}, ${share(k) ? `${pct(share(k))} of drops` : 'never drops'}`]; }))}</section>`;
+  },
+  'choke-point': () => `<section id="levels"><h2>Difficulty</h2>${
+    table([['Win at wave', 'winWave'], ['Opening components', 'components'], ['Core', 'integrity'], ['Enemy health', 'hp'], ['Kill pay', 'bounty']]
+      .map(([label, k]) => [label, ...Choke.DIFFICULTY_KEYS.map(d => { const v = Choke.DIFFICULTIES[d][k]; return k === 'hp' || k === 'bounty' ? pct(v) : v; })]), ['', ...Choke.DIFFICULTY_KEYS.map(d => Choke.DIFFICULTIES[d].name)])}
+      <p class="soft">Every tenth wave is a surge: more of everything, closer together and tougher.</p></section>
+    <section id="armory"><h2>The armory</h2>
+      <p class="soft">Upgrades a whole class of tower, ${Choke.CLASS_MAX} levels a track, and keeps between runs.</p>${
+      notes(Choke.CLASS_TRACKS.map(t => [TRACKS[t][0], TRACKS[t][1], `Unlock: ${needs(Choke.TRACK_UNLOCK[t])}`]))}</section>`,
+};
+
+/* ---------- drawing the two views ---------- */
+
+const list = (game) => {
+  const groups = GROUPS.map(g => [g, [...ALL.values()].filter(e => e.group === g && e.game === game)]).filter(([, es]) => es.length);
+  $('list').innerHTML = `<section><h1>Field guide</h1>
+    <div class="tabs">${Object.entries(GAMES).map(([id, G]) => `<a href="#${id}"${id === game ? ' aria-current="page"' : ''}>${G.name}</a>`).join('')}</div></section>` +
+    groups.map(([g, es]) => `<section><h2>${g.title}</h2><p class="soft">${g.note}</p><div class="grid">${
+      es.map(e => `<a href="#${e.id}">${pic(e.id, '', true)}<b>${e.name}</b><span>${e.is}</span></a>`).join('')}</div></section>`).join('') + EXTRA[game]();
+};
+const entry = (e) => {
+  const mates = [...ALL.values()].filter(x => x.game === e.game), i = mates.indexOf(e), prev = mates[i - 1], next = mates[i + 1];
+  const foe = e.group.id === 'fleet' || e.group.id === 'force', mine = e.group.id === 'battery' || e.group.id === 'towers';
+  $('entry').innerHTML = `${pic(e.id, e.name)}${
+    e.barrels ? `<div class="barrels">${[1, 2, 3].map(n => `<button type="button" data-n="${n}" aria-pressed="${n === 1}">${n} barrel${n > 1 ? 's' : ''}</button>`).join('')}</div>` : ''}
+    <section><h1>${e.name}</h1><p>${e.is}</p></section>
+    <div class="facts"><section>${e.facts ? e.facts(e.id) : ''}<h3>${foe ? 'How to fight it' : mine ? 'How to use it' : 'In the game'}</h3><p>${e.play}</p></section>
+    <section><h3>What you are looking at</h3><p>${e.built}</p>${
+      e.see ? `<h3>See also</h3><div class="see">${e.see.map(s => `<a href="#${s}">${ALL.get(s).name}</a>`).join('')}</div>` : ''}</section></div>
+    <nav class="turn">${prev ? `<a href="#${prev.id}">&larr; ${prev.name}</a>` : '<i></i>'}${next ? `<a href="#${next.id}">${next.name} &rarr;</a>` : ''}</nav>`;
+  const img = $('entry').querySelector('.shot');
+  for (const b of $('entry').querySelectorAll('.barrels button')) b.addEventListener('click', () => {
+    img.src = `img/${e.id}${b.dataset.n === '1' ? '' : `-${b.dataset.n}`}.webp`;
+    for (const o of b.parentNode.children) o.setAttribute('aria-pressed', String(o === b));
+  });
+};
+
+/* The address says what is showing: a game's list, or one machine. The list
+   keeps its place, so going back lands on the card that was tapped. */
+let place = 0, showing = null;
+function route() {
+  const id = decodeURIComponent(location.hash.slice(1)), e = ALL.get(id), game = e ? e.game : GAMES[id] ? id : 'flak-battery', G = GAMES[game];
+  if (showing && !showing.e) place = scrollY;
+  const same = showing && showing.game === game;
+  if (e) entry(e);
+  if (!same || !$('list').innerHTML) { list(game); place = 0; }
+  $('list').hidden = !!e; $('entry').hidden = !e;
+  document.documentElement.style.setProperty('--accent', G.accent);
+  document.title = e ? `${e.name} · Field guide` : 'Field guide';
+  $('back').textContent = e ? '← Field guide' : '← Arcade';
+  $('back').href = e ? `#${game}` : '../index.html';
+  $('play').textContent = `Back to ${G.name}`;
+  $('play').href = G.href;
+  showing = { e, game };
+  window.scrollTo(0, e ? 0 : place);
+}
+addEventListener('hashchange', route);
+$('foot').textContent = `${BUILD_LABEL}. The numbers here are read from the games themselves.`;
+route();
+</script>
