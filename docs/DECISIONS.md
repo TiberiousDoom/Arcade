@@ -2307,3 +2307,12 @@ From wave 28 every column was the same 78 craft in the same order, so nothing ab
 
 - **Guns take the tens, boosts take the fives.** The last gun was at wave 70 and half the rungs were +5% boosts, so points piled up with nothing new to buy.
 - **The Autocannon comes before the standard cannon's marks.** v44 opened on the gun the player already had, to explain what research is. Field stores do that job now, and a new gun is the better first reward.
+
+## 2026-12-27 — Kits change what a gun does, and each comes with a cost
+
+- **Two per gun, one at a time.** A third would mostly be a worse version of one of the two. What the choice costs is the other kit.
+- **Each game pays in its own way.** Choke Point's towers already grow by fighting, so the kit is earned at level 5, free and permanent. Flak Battery's guns grow by buying, so it is scrap, and it can be switched.
+- **Choke Point's enemies got tougher to match, but not fully.** The kits are free there, so the game would simply have become easier. The climb gives back part of it, so taking kits is still a gain. Flak Battery needed nothing: the price is the balance.
+- **A kit is a different gun to look at.** Changing only the numbers would have hidden which one a tower has.
+- **Deep freeze has a gap.** An enemy cannot be frozen again for a while, or two Coils would hold a road for ever.
+- **Lance remembers what it has hit.** Ordinary piercing rounds often spend their pierce on the same craft in the next frame. That is older than kits and was left alone, because every piercing gun is balanced around it.

@@ -52,6 +52,45 @@ const towers = {
   sever: ['#e654bf', 1.6, g => { box(g, -1.7, -.35, .6, .7, '#3b2436'); lamp(g, -1.4, 0, .1, '#ff8adc'); }, g => { g.beginPath(); g.arc(.2, 0, 1.75, -1.05, 1.05); g.arc(-.35, 0, 1.55, .92, -.92, true); g.closePath(); g.fillStyle = lg(g, 0, -1.5, 0, 1.5, '#ffd3f2', '#c04a9f', '#4b1a3e'); g.fill(); g.strokeStyle = '#14080f'; g.lineWidth = .06; g.stroke(); for (const t of [-.7, -.25, .25, .7]) seam(g, [[Math.cos(t) * 1.2, Math.sin(t) * 1.45], [.2 + Math.cos(t) * 1.7, Math.sin(t) * 1.7]], 'rgba(30,8,24,.7)', .05); tube(g, .6, 0, 1.7, .13, '#d5dbe0'); disc(g, 2.35, 0, .17, '#fff'); glow(g, 2.35, 0, .8, '#ff5fd0', .9); }, g => { ring(g, 0, 0, .42, '#2a0c22', .1); disc(g, 0, 0, .2, '#ffd3f2'); }],
 };
 
+/* A kit changes what a tower does, so it changes what it looks like: its own
+   gun, and ammunition on the pad that fits it. `reach` is where shots leave. */
+const oneShell = (g, y, k) => { box(g, -1.78, y - k * .5, .3 + k * .5, k, '#8a651f'); box(g, -1.78, y - k * .5, .3 + k * .5, k * .3, '#ffe08a'); poly(g, [[-1.48 + k * .5, y - k * .5], [-1.1 + k * .5, y], [-1.48 + k * .5, y + k * .5]], '#c3ccd4'); };
+const kits = {
+  node: {
+    // one long gun on a brace, and a sight along the top of it
+    long: { reach: 3.2, arm: g => { tube(g, .2, 0, 3, .34, '#c3d2dc'); collar(g, .6, 0, .5, .56); collar(g, 1.7, 0, .2, .46); collar(g, 2.95, 0, .3, .54); tube(g, .5, -.5, 1.2, .2, '#59656f'); disc(g, 1.72, -.5, .13, '#aef0ff'); seam(g, [[.7, .5], [1.75, .24]], '#59656f', .12); },
+      pad: g => oneShell(g, 0, .42) },
+    // the pair turned out from each other, each with a box of its own
+    twin: { reach: 2.2, arm: g => { for (const s of [-1, 1]) { g.save(); g.rotate(s * .34); tube(g, .2, s * .3, 1.95, .26, '#c3d2dc'); collar(g, .7, s * .3, .35, .42); collar(g, 1.95, s * .3, .3, .4); g.restore(); } },
+      pad: g => { for (const y of [-.95, .38]) { box(g, -1.6, y, .6, .56, '#3e4b36'); box(g, -1.6, y, .6, .1, '#94a67c'); } } },
+  },
+  breaker: {
+    siege: { reach: 1.95, arm: g => { tube(g, -.1, 0, 1.75, 1.35, '#b34a38'); collar(g, .5, 0, .3, 1.56); collar(g, 1.5, 0, .42, 1.66); box(g, 1.9, -.6, .07, 1.2, '#05080b'); },
+      pad: g => { oneShell(g, -.72, .56); oneShell(g, .72, .56); } },
+    triple: { reach: 2, arm: g => { for (const y of [-.62, 0, .62]) { tube(g, .1, y, 1.8, .46, '#b34a38'); box(g, 1.86, y - .17, .06, .34, '#05080b'); } plate(g, .8, -.95, .3, 1.9, '#77848f', .06); },
+      pad: g => { for (const s of [-1, 1]) for (let i = 0; i < 3; i++) oneShell(g, s * (.32 + i * .3), .24); } },
+  },
+  coil: {
+    // a cold tank feeds it, and the rings frost over
+    freeze: { reach: .9, arm: g => { for (const R of [1.62, 1.28]) { g.save(); g.scale(1, .55); ring(g, 0, 0, R, '#0d1408', .26); ring(g, 0, 0, R, '#8fd4ea', .18); ring(g, 0, -.05, R, '#ffffff', .06); g.restore(); } for (let i = 0; i < 6; i++) { const t = i / 6 * TAU; seam(g, [[Math.cos(t) * .9, Math.sin(t) * .9], [Math.cos(t) * 1.75, Math.sin(t) * 1.75]], '#e4faff', .09); } glow(g, 0, 0, 2.3, '#9fe6ff', .4); },
+      pad: g => { tube(g, -1.75, .1, .9, .5, '#8fd4ea'); collar(g, -1.4, .1, .12, .56); } },
+    // masts round the pad throw the pulse outward
+    field: { reach: .9, arm: g => { g.save(); g.scale(1, .55); ring(g, 0, 0, 1.28, '#0d1408', .26); ring(g, 0, 0, 1.28, '#c98a4a', .18); g.restore(); for (let i = 0; i < 6; i++) { const t = i / 6 * TAU, x = Math.cos(t) * 1.7, y = Math.sin(t) * 1.7; seam(g, [[x * .55, y * .55], [x, y]], '#59656f', .14); disc(g, x, y, .24, '#2c3a18'); disc(g, x, y, .15, '#d8ff8a'); } glow(g, 0, 0, 2.6, '#a8d84a', .4); }, pad: null },
+  },
+  sever: {
+    // a cutting head in place of the dish
+    strip: { reach: 2.5, arm: g => { tube(g, .3, 0, 1.6, .4, '#c04a9f'); collar(g, .8, 0, .3, .62); for (const s of [-1, 1]) poly(g, [[1.4, s * .2], [2.1, s * .86], [2.6, s * .12], [2, s * .3]], '#d5dbe0'); glow(g, 2.4, 0, .8, '#ff5fd0', .9); disc(g, 2.4, 0, .13, '#fff'); }, pad: null },
+    // a dish that carries charges, and more of them on the pad
+    burst: { reach: 2.35, arm: g => { towers.sever[3](g); for (const y of [-.62, .62]) { tube(g, .3, y, 1, .34, '#7a2030'); disc(g, 1.32, y, .15, '#ffb566'); } },
+      pad: g => { for (let i = 0; i < 3; i++) { disc(g, -1.38, -.5 + i * .5, .22, '#7a2030'); disc(g, -1.38, -.5 + i * .5, .1, '#ffb566'); } } },
+  },
+};
+const kitArt = (type, kit) => kits[type]?.[kit] || null;
+/** Every kit that has a drawing, for the test that says every kit must. */
+export const KIT_ART = Object.fromEntries(Object.entries(kits).map(([t, k]) => [t, Object.keys(k)]));
+/** How far a tower's gun reaches from the ball's centre, in ball radii. */
+export const gunReach = (type, kit) => kitArt(type, kit)?.reach ?? GUN_REACH[type];
+
 /** The ball's radius for a class, as a share of the cell. */
 export const TOWER_BALL = { node: .225, breaker: .27, coil: .225, sever: .225 };
 /** How far the gun reaches from the ball's centre, in ball radii. */
@@ -61,14 +100,14 @@ export const padRadius = (type) => towers[type][1];
 
 /* An emplacement is three layers, because only the middle one moves: the pad
    and its kit, the gun arm that turns and slides out, and the ball on top. */
-export function drawPad(g, type, x, y, r) {
+export function drawPad(g, type, x, y, r, kit) {
   g.save(); g.translate(x, y); g.scale(r, r);
-  pad(g, towers[type][1], type === 'breaker' ? 10 : 8); towers[type][2](g);
+  pad(g, towers[type][1], type === 'breaker' ? 10 : 8); (kitArt(type, kit)?.pad || towers[type][2])(g);
   g.restore();
 }
 /** The arm at the origin, pointing along +x, fully out. */
-export function drawArm(g, type, r) {
-  g.save(); g.scale(r, r); towers[type][3](g); g.restore();
+export function drawArm(g, type, r, kit) {
+  g.save(); g.scale(r, r); (kitArt(type, kit)?.arm || towers[type][3])(g); g.restore();
 }
 /** How far an arm draws back into the ball at rest, in ball radii. */
 export const GUN_SLIDE = { node: 1.15, breaker: 1, coil: 0, sever: .35 };

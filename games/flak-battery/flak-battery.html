@@ -163,7 +163,7 @@
      rather than the card padding they were designed against when they sat on
      their own. */
   .branchGroup .barrels,
-  .branchGroup .retro{margin-bottom:4px;border:0;background:transparent;padding:4px 0 0}
+  .branchGroup .retro,.branchGroup .kits{margin-bottom:4px;border:0;background:transparent;padding:4px 0 0}
   .branchGroup .barrels:last-child,
   .branchGroup .retro:last-child{margin-bottom:0}
   .openingSoon{
@@ -224,6 +224,11 @@
   .chip.on{background:var(--scale);color:#06201a;box-shadow:var(--key-down)}
   .chip:disabled{opacity:.5;cursor:default}
   .chip.on:disabled{opacity:1}
+  .kits{display:flex;flex-direction:column;gap:7px}
+  .kits .chip{width:100%;padding:11px 12px;text-align:left;text-transform:none;letter-spacing:0}
+  .kits b{display:flex;justify-content:space-between;gap:8px;font-size:12px}
+  .kits em{font-style:normal;font-weight:400}
+  .kits span{display:block;margin-top:4px;font-weight:400;font-size:11px;line-height:1.35}
   .branch{border-radius:6px;background:var(--well);box-shadow:var(--sunk);padding:9px 10px;display:flex;flex-direction:column;gap:6px;text-align:left}
   .branch h3{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--bone);font-weight:700}
   /* no min-height: it reserved two lines for every blurb whether or not the
@@ -432,6 +437,7 @@ let hitPending = false;
 /* Shockwaves only: this game's particles live on the world (engine-stepped). */
 const waves = makeFx({ reduce });
 
+const arcs = [];                 // {x1, y1, x2, y2, life}, drawn by drawArcs
 const fx = {
   burst(x, y, col, n = 10) {
     hitPending = true;
@@ -450,6 +456,8 @@ const fx = {
   },
   // one blip per volley, however many barrels loosed — the engine calls this
   shot() { audio.fire(); },
+  // an Arc kit's jump, from the craft it hit to the next
+  arc(x1, y1, x2, y2) { if (!reduce) arcs.push({ x1, y1, x2, y2, life: .14 }); },
 };
 
 /* Which input this device aims with decides which correction the engine
@@ -675,6 +683,7 @@ const pause = makeMenu({
     'The command ship is shielded by its escort. Drop it and the column goes.',
     'Every tenth wave is a special one. The shop shows what is coming next.',
     'Deep runs arrive with a swarm escort flying over the column. Rounds that meet it are spent on it.',
+    `Each gun can carry one of two kits, sold in the shop once you have reached wave ${E.KIT_WAVE}.`,
     'Scrap is spent this run. Research points are kept, and buy guns and deep tiers.',
     'Keyboard: arrows and Space.',
   ],
@@ -764,7 +773,7 @@ function aimGroups() {
        before the round ever moves. Read without it, a Mortar (x0.75) and a
        Railgun (x1.7) both reported 520 and collapsed into one group — one
        marker again, for three guns that arrive at three different times. */
-    const sp = E.stats(world, g).shotSpeed * E.gunStats(world, g.type).spd;
+    const sp = E.stats(world, g).shotSpeed * E.gunStats(world, g.type, g.kit).spd;
     const key = Math.round(sp / 25);
     const got = by.get(key);
     if (got) { got.n++; if (got.type !== g.type) { got.type = null; got.arc = false; } }
@@ -899,7 +908,7 @@ function renderShop(bought) {
   card.appendChild(port);
   card.appendChild(renderGunStats(gun));
   host.appendChild(card);
-  drawCannonPortrait(pc.getContext('2d'), gun.type, E.barrelsOf(gun));
+  drawCannonPortrait(pc.getContext('2d'), gun);
 
   /* This mount's branches — only the ones the branch ramp has opened, and
      with the thermal three inside a single card (see THERMAL). */
@@ -1011,12 +1020,16 @@ function renderShop(bought) {
   const refit = groupHosts.get('Refit');
   if (refit) {
     refit.appendChild(renderBarrels(gun));
+    const kits = renderKits(gun);
+    if (kits) refit.appendChild(kits);
     const retro = renderRetrofit(gun);
     if (retro) refit.appendChild(retro);
   } else {
     // Optics is not open yet, so the card does not exist — the two still have
     // to go somewhere, and the tail of the tree is where they used to live
     host.appendChild(renderBarrels(gun));
+    const kits = renderKits(gun);
+    if (kits) host.appendChild(kits);
     const retro = renderRetrofit(gun);
     if (retro) host.appendChild(retro);
   }
@@ -1143,6 +1156,26 @@ function renderBarrels(gun) {
     if (E.buyBarrel(world, shopTab)) { renderShop(); sync(); }
   });
   el.appendChild(btn);
+  return el;
+}
+
+/** The two kits this gun can carry, one at a time. Both are always shown, with
+ *  what each does, because the choice between them is the purchase. */
+function renderKits(gun) {
+  if (!E.kitsOpen(world)) return null;
+  const el = document.createElement('div');
+  el.className = 'branch kits';
+  el.innerHTML = `<h3>Kit</h3><p>One at a time. Changes what this gun does.</p>`;
+  for (const [key, K] of Object.entries(E.KITS[gun.type])) {
+    const on = gun.kit === key, cost = E.kitCost(world, shopTab, key);
+    const b = document.createElement('button');
+    b.className = 'chip kit' + (on ? ' on' : '');
+    b.dataset.kit = key;
+    b.innerHTML = `<b>${K.name}<em>${on ? 'Fitted' : cost + ' scrap'}</em></b><span>${K.blurb}</span>`;
+    b.disabled = on || world.scrap < cost;
+    b.addEventListener('click', () => { if (E.buyKit(world, shopTab, key)) { renderShop(); sync(); } });
+    el.appendChild(b);
+  }
   return el;
 }
 
@@ -1283,13 +1316,14 @@ function renderOverview(host) {
     cap.className = 'empMeta';
     cap.innerHTML =
       `<b style="color:${G.col}">${i + 1} · ${G.name}</b>` +
+      (E.kitOf(gun) ? `<span>${E.kitOf(gun).name}</span>` : '') +
       `<span>${E.barrelsOf(gun)} barrel${E.barrelsOf(gun) > 1 ? 's' : ''} · ${depth}/${most} tiers</span>` +
       `<span class="xpline" title="${depth} of ${most} tiers bought"><i style="width:${most ? Math.round(depth / most * 100) : 0}%"></i></span>`;
     el.appendChild(cap);
 
     el.addEventListener('click', () => { shopTab = i; renderShop(); });
     host.appendChild(el);
-    drawCannonPortrait(pc.getContext('2d'), gun.type, E.barrelsOf(gun));
+    drawCannonPortrait(pc.getContext('2d'), gun);
   });
 
   // and the way to add another, in the same grid rather than off in the tabs
@@ -1327,7 +1361,7 @@ function renderOverview(host) {
  *  that stat will silently print an unmultiplied number again. */
 function statDisplay(gun, key, ups = gun.upgrades) {
   const S = E.stats(world, { ...gun, upgrades: ups });
-  const G = E.gunStats(world, gun.type);
+  const G = E.gunStats(world, gun.type, gun.kit), kit = E.kitOf(gun);
   const T = E.OD_TIERS[0];                    // base tier, so the numbers are comparable
   const n = E.barrelsOf(gun);
   switch (key) {
@@ -1340,11 +1374,12 @@ function statDisplay(gun, key, ups = gun.upgrades) {
        is what the three thermal rows below are for, and folding a duty cycle
        into this would make one number answer two questions badly. */
     case 'dps': {
-      const per = T.dmg * S.dmg * G.dmg * (1 + (n - 1) * E.SUB_BARREL_DMG);
-      return (per / (T.rate * G.rate)).toFixed(1);
+      // a fan counts every round in it, and a gun that spins up counts full speed
+      const per = T.dmg * S.dmg * G.dmg * G.rounds * (1 + (n - 1) * E.SUB_BARREL_DMG);
+      return (per / (T.rate * G.rate * (kit?.spin ? kit.spin[1] : 1))).toFixed(1);
     }
-    case 'pierce': return String(T.pierce + S.pierce + G.pierce);
-    case 'shotR': return S.shotR.toFixed(1);
+    case 'pierce': return kit?.through ? 'All' : kit?.stops ? '0' : String(T.pierce + S.pierce + G.pierce);
+    case 'shotR': return (S.shotR * G.r).toFixed(1);
     case 'shotSpeed': return String(Math.round(S.shotSpeed));
     case 'reach': return '×' + S.reach.toFixed(2);
     case 'bounces': return String(S.bounces);
@@ -1357,7 +1392,7 @@ function statDisplay(gun, key, ups = gun.upgrades) {
 
 function renderGunStats(gun) {
   const S = E.stats(world, gun);
-  const G = E.gunStats(world, gun.type);
+  const G = E.gunStats(world, gun.type, gun.kit), kit = E.kitOf(gun);
   const T = E.OD_TIERS[0];                    // base tier, so the numbers are comparable
   const n = E.barrelsOf(gun);
 
@@ -1369,9 +1404,9 @@ function renderGunStats(gun) {
      result of Calibre and Velocity now, not a thing you buy. */
   const rows = [
     ['DPS', statDisplay(gun, 'dps'), 'calibre velocity'],
-    ['Damage/round', statDisplay(gun, 'dmg') + (n > 1 ? ` ×${n}` : ''), 'calibre velocity'],
+    ['Damage/round', statDisplay(gun, 'dmg') + (n * G.rounds > 1 ? ` ×${n * G.rounds}` : ''), 'calibre velocity'],
     ['Round size', statDisplay(gun, 'shotR'), 'calibre'],
-    ['Reload', (T.rate * G.rate).toFixed(2) + 's', null],
+    ['Reload', (T.rate * G.rate * (kit?.spin ? kit.spin[1] : 1)).toFixed(2) + 's', null],
     ['Round speed', statDisplay(gun, 'shotSpeed'), 'velocity'],
     ['Reach', statDisplay(gun, 'reach'), 'optics'],
     ['Pierce', statDisplay(gun, 'pierce'), 'munitions'],
@@ -1689,13 +1724,14 @@ function buyResearch(buy) {
 const PORTRAIT_W = 420, PORTRAIT_H = 312, PORTRAIT_R = 43;
 /** Elevation each gun is shown at: flat for the direct-fire ones. */
 const PORTRAIT_ANGLE = { standard: -1.0, auto: -.72, rail: -.72, mortar: -1.2, ion: -1.0 };
-function drawCannonPortrait(g, type, barrels = 1) {
+function drawCannonPortrait(g, gun) {
+  const { type, kit } = gun;
   g.save();
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.clearRect(0, 0, PORTRAIT_W, PORTRAIT_H);
   g.translate(178, PORTRAIT_H - PORTRAIT_R * 2.15);
-  const offs = (E.BARREL_OFFSETS[barrels] || []).map(o => o / gunRadius(4) * PORTRAIT_R);
-  Art.drawGun(g, type, PORTRAIT_R, PORTRAIT_ANGLE[type], offs);
+  const offs = (E.BARREL_OFFSETS[E.barrelsOf(gun)] || []).map(o => o / gunRadius(4) * PORTRAIT_R);
+  Art.drawGun(g, type, PORTRAIT_R, PORTRAIT_ANGLE[type], offs, { kit });
   g.restore();
 }
 
@@ -1926,7 +1962,21 @@ function drawSegment(seg, sp, heading, bodyLeft = 0) {
     ctx.beginPath(); ctx.moveTo(half + 3, -half - 3); ctx.lineTo(half + 3, half + 3); ctx.stroke();
     ctx.restore();
   }
-  if (E.KIND[seg.kind].regen && seg.hp < seg.maxhp) {
+  if (seg.burn > 0) {
+    // alight: flames off its back, flickering per craft
+    const f = reduce ? .8 : .65 + .35 * Math.sin(now / 45 + seg.id * 2);
+    ctx.globalAlpha = Math.min(1, seg.burn * 2) * f;
+    blit('fire', 26, sp.x, sp.y - half * .5, g => Art.drawFire(g, 26), k * 1.1);
+    ctx.globalAlpha = 1;
+  }
+  if (seg.shorted > 0) {
+    // shut down: dark, with a spark jumping across it
+    ctx.fillStyle = 'rgba(10,6,20,.55)'; ctx.fillRect(sp.x - half, sp.y - half, half * 2, half * 2);
+    const j = reduce ? 0 : Math.floor(now / 80 + seg.id) % 3 - 1;
+    ctx.strokeStyle = '#d9c4ff'; ctx.lineWidth = 1.8; ctx.beginPath();
+    ctx.moveTo(sp.x - half, sp.y + j * 3); ctx.lineTo(sp.x - half * .3, sp.y - half * .4 * j - 3); ctx.lineTo(sp.x + half * .2, sp.y + 4 + j * 2); ctx.lineTo(sp.x + half, sp.y - j * 4); ctx.stroke();
+  }
+  if (E.KIND[seg.kind].regen && !(seg.shorted > 0) && seg.hp < seg.maxhp) {
     // mending: what tells you to finish it now
     ctx.strokeStyle = `rgba(200,140,255,${.45 + .35 * Math.sin(now / 180)})`; ctx.lineWidth = 2;
     ctx.strokeRect(sp.x - half - 4, sp.y - half - 4, half * 2 + 8, half * 2 + 8);
@@ -1955,12 +2005,25 @@ const gunRadius = (n) => n <= 3 ? 17 : n === 4 ? 14.4 : n === 5 ? 13.5 : 12;
 /* Recoil is the shell's: a gun whose cooldown just went up has just fired. */
 const recoil = new WeakMap();
 function stepRecoil(dt) {
+  for (let i = arcs.length - 1; i >= 0; i--) if ((arcs[i].life -= dt) <= 0) arcs.splice(i, 1);
   for (const g of world.battery.guns) {
     const r = recoil.get(g) || { kick: 0, cool: 0 };
     r.kick = g.cool > r.cool ? 1 : Math.max(0, r.kick - dt * 9);
     r.cool = g.cool;
     recoil.set(g, r);
   }
+}
+
+function drawArcs() {
+  if (!arcs.length) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  for (const a of arcs) {
+    const dx = a.x2 - a.x1, dy = a.y2 - a.y1;
+    const zig = () => { ctx.beginPath(); ctx.moveTo(a.x1, a.y1); for (const [t, o] of [[.3, .12], [.6, -.12]]) ctx.lineTo(a.x1 + dx * t - dy * o, a.y1 + dy * t + dx * o); ctx.lineTo(a.x2, a.y2); ctx.stroke(); };
+    ctx.globalAlpha = Math.min(1, a.life / .1);
+    ctx.strokeStyle = '#a56cff'; ctx.lineWidth = 5; zig(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.8; zig();
+  }
+  ctx.restore();
 }
 
 function drawBattery() {
@@ -1970,14 +2033,14 @@ function drawBattery() {
     const kick = reduce ? 0 : recoil.get(g)?.kick || 0;
     ctx.save(); ctx.translate(g.x, b.y);
     Art.drawGun(ctx, g.type, r, a, E.BARREL_OFFSETS[E.barrelsOf(g)] || [], {
-      locked, kick: kick * kick,
-      put: (name, half, paint) => blit(`${g.type}:${r}:${name}`, half, 0, 0, paint),
+      locked, kick: kick * kick, kit: g.kit,
+      put: (name, half, paint) => blit(`${g.type}+${g.kit || ''}:${r}:${name}`, half, 0, 0, paint),
     });
     if (g.x === W / 2) blit('lens:' + r, r * 2, 0, 0, c => Art.drawLens(c, r));
     // a press answers at the muzzle even if the gun is still cooling
     const flash = locked ? 0 : Math.max(kick, tapPulse * .6);
     if (flash > .05) {
-      const m = Art.GUN_REACH[g.type] * r;
+      const m = Art.gunReach(g.type, g.kit) * r;
       ctx.globalAlpha = Math.min(1, flash);
       blit('flash:' + g.type, 26, Math.cos(a) * m, Math.sin(a) * m, c => Art.drawMuzzle(c, g.type, 26), .5 + flash * .5);
     }
@@ -2167,6 +2230,7 @@ function draw() {
      never changes colour in flight. Batched by both. */
   drawPuffs();
   Art.drawRounds(ctx, world.shots, E.MORTAR_ARM);
+  drawArcs();
   /* Debris, grouped so the canvas state is written once per group instead of
      twice per bit. Alpha is quantised to eighths to make the grouping possible;
      over a 0.35-0.75s fade on a 3px square that banding is invisible.

@@ -1,6 +1,6 @@
 # STATUS
 
-Last updated: 2026-12-27 (v70 — Flak Battery's guns arrive sooner)
+Last updated: 2026-12-27 (v71 — kits: either/or upgrades in both invasion games)
 
 ## Read this first
 
@@ -24,6 +24,19 @@ Serve the repo first — the shells use ES modules, so `file://` won't work:
 - **Choke Point** ([games/choke-point/choke-point.html](games/choke-point/choke-point.html)) — playable and complete, and **winnable**: grid tower-defense, four tower classes (node/breaker/coil, plus Sever earned on Medium) that level themselves from combat XP, a persistent per-class armory of six tracks, five circuits and three difficulties all earned by winning, components economy, core integrity, per-tower targeting priority, lossless rotation. Tap or drag to build; tap or drag a built tower to move it.  Verified in a browser (build/economy, wave spawn+clear, kills, leaks→game over, score persistence, transpose rotation + pause, upgrade popup, audio mute), and played on a phone each round — touch build/move and the portrait transpose are the primary path.
 
 **All tests pass** — run them with `node --test games/*/engine.test.js shared/*.test.js` (logic) and `node --test games/*/render-test.mjs games/*/resume-test.mjs shared/*-test.mjs` (shells and cabinets, after `npm install --no-save jsdom canvas`). The counts move every build, so they are in each build's notes rather than here.
+
+## v71 — Kits: a choice that changes what a gun does (2026-12-27)
+
+Nearly every upgrade in both games made a number bigger. Each gun and tower now has two kits that change how it plays, and carries one.
+
+- **Choke Point**: a tower earns its choice at level 5, free and for good. A gold badge marks one that is waiting; tap it. Node: Long gun or Split fire. Breaker: Siege shell or Triple shell. Coil: Deep freeze or Wide field. Sever: Breach mark or Death mark.
+- **Flak Battery**: from best wave 8, the shop sells a gun's kit for 120 scrap. Switching costs the same again. Cannon: Heavy shells or Scatter. Autocannon: Spin-up or Incendiary. Railgun: Lance or Stopper slug. Mortar: Big bomb or Cluster. Ion: Arc or Short circuit.
+- Every kit has its own gun drawing, with ammunition to match, and the field guide lists both.
+- **Choke Point's enemies gain up to 30% health from wave 12 to 32**, because kits are free there. It gives back part of what a full set is worth (about half again).
+
+**Balance, simulated, not played.** No kit is worse than none in either game's clearing test. In Choke Point the two sets came out level overall, but one full run with the second set lost circuit 3 on Easy at wave 29.
+
+**Open:** a round that should pass through a craft usually hits the same craft twice instead, so the plain Railgun barely pierces. It was like this before kits. Lance does it properly. Fixing the rest would change the balance of every piercing gun.
 
 ## v70 — Flak Battery's guns arrive sooner (2026-12-27)
 

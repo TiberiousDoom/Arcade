@@ -113,6 +113,7 @@ const craftFacts = (id) => {
     ['Pays', `${K.scrap} scrap`], ['Score', K.score],
   ]);
 };
+const kitList = (kits, title, how) => `<h3>${title}</h3><p class="soft">${how}</p>${notes(Object.values(kits).map(k => [k.name, k.blurb]))}`;
 const gunFacts = (id) => {
   const G = Flak.GUN_TYPES[id];
   return table([
@@ -121,7 +122,8 @@ const gunFacts = (id) => {
     G.arc && ['Arms after', `${Flak.MORTAR_ARM}px of flight`],
     ['Second barrel', `${Flak.BARREL_COST[0]} scrap`], ['Third barrel', `${Flak.BARREL_COST[1]} scrap`],
     ['Unlock', Flak.GUN_RP[id] ? `wave ${Flak.RESEARCH_UNLOCK[id]}, ${Flak.GUN_RP[id]} RP` : 'yours from the start'],
-  ]) + '<p class="soft">The first three are measured against the cannon, before upgrades.</p>';
+  ]) + '<p class="soft">The first three are measured against the cannon, before upgrades.</p>'
+    + kitList(Flak.KITS[id], `Kits`, `Sold in the shop from wave ${Flak.KIT_WAVE}, ${Flak.KIT_COST} scrap for one gun. A gun carries one at a time.`);
 };
 const enemyFacts = (id) => {
   const T = Choke.ENEMY_TYPES[id];
@@ -158,7 +160,7 @@ const towerFacts = (id) => {
     T.mark && ['Mark lasts', `${num(T.markDur)}s`], T.mark && ['Marked targets take', `${pct(T.mark - 1)} more`],
     ['Cheap to upgrade', TRACKS[T.spec][0]], ['Dear to upgrade', TRACKS[T.weak][0]],
     ['Unlock', needs(Choke.CLASS_UNLOCK[id])],
-  ]);
+  ]) + kitList(Choke.KITS[id], 'Kits', `At level ${Choke.KIT_LEVEL} each tower can take one of these, free and for good.`);
 };
 
 /* ---------- the entries, engine and words joined ---------- */

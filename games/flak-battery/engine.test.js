@@ -3911,3 +3911,172 @@ test('a run restored into the shop is not paid for the cleared wave again', () =
   assert.equal(w.running, false);
   assert.equal(w.shopOpen, true);
 });
+
+/* ---------- kits ---------- */
+
+/** A world with one gun of `type`, able to buy anything, on a still column of
+ *  plain craft straight above it. */
+function range(type, kit, { hp = 1e6, kind = 'std' } = {}) {
+  const w = veteran(E.createWorld());
+  w.wave = 12;
+  E.spawnWave(w);
+  w.swarm = []; w.running = true;
+  if (type !== 'standard') learn(w, type);
+  E.setGunType(w, 0, type, true);
+  w.scrap = 1e6;
+  if (kit) assert.ok(E.buyKit(w, 0, kit), kit);
+  for (const c of w.chains) { c.s = 2600; c.speed = 0; for (const s of c.segs) Object.assign(s, { kind, hp, maxhp: hp }); }
+  w.battery.ang = -Math.PI / 2;
+  return w;
+}
+const craft = (w) => w.chains.flatMap(c => c.segs);
+const hurt = (w, hp = 1e6) => craft(w).filter(s => s.hp < hp);
+/** One pull of the trigger, then time for it to land. */
+const oneShot = (w, secs = 2) => {
+  E.step(w, 1 / 60, true);
+  w.battery.queued = false;
+  const shots = w.shots.map(s => ({ ...s }));
+  for (let i = 0; i < secs * 60; i++) { gun0(w).cool = 9; E.step(w, 1 / 60); }
+  return shots;
+};
+
+const oneShotFrom = (w) => { oneShot(w); return w; };
+
+test('kits open on experience, cost scrap, and a gun carries one', () => {
+  const w = E.createWorld();
+  w.scrap = 1e6;
+  w.research.best = E.KIT_WAVE - 1;
+  assert.equal(E.buyKit(w, 0, 'heavy'), false, 'not on a first run');
+  w.research.best = E.KIT_WAVE;
+  assert.equal(E.buyKit(w, 0, 'lance'), false, 'another gun\'s kit');
+  assert.equal(E.buyKit(w, 0, 'toString'), false);
+  assert.equal(E.buyKit(w, 0, 'heavy'), true);
+  assert.equal(w.scrap, 1e6 - E.KIT_COST);
+  assert.equal(E.buyKit(w, 0, 'heavy'), false, 'already fitted');
+  assert.equal(E.buyKit(w, 0, 'scatter'), true, 'the other one takes its place');
+  assert.equal(gun0(w).kit, 'scatter');
+  w.scrap = E.KIT_COST - 1;
+  assert.equal(E.buyKit(w, 0, 'heavy'), false, 'and nothing is on credit');
+});
+
+test('every gun has exactly two kits, and they say what they do', () => {
+  assert.deepEqual(Object.keys(E.KITS), E.GUN_KEYS);
+  for (const kits of Object.values(E.KITS)) {
+    assert.equal(Object.keys(kits).length, 2);
+    for (const K of Object.values(kits)) assert.ok(K.name && K.blurb.length < 85, K.name);
+  }
+});
+
+test('changing the gun leaves its kit behind', () => {
+  const w = range('standard', 'heavy');
+  learn(w, 'rail');
+  assert.ok(E.setGunType(w, 0, 'rail'));
+  assert.equal(E.kitOf(gun0(w)), null);
+});
+
+test('a kit survives a save, and an unknown one is dropped', () => {
+  const w = range('standard', 'heavy');
+  const snap = JSON.parse(JSON.stringify(E.snapshot(w)));
+  const back = E.createWorld();
+  assert.ok(E.hydrate(back, snap));
+  assert.equal(gun0(back).kit, 'heavy');
+  snap.battery.guns[0].kit = 'gone';
+  assert.ok(E.hydrate(back, snap));
+  assert.equal(gun0(back).kit, undefined);
+});
+
+test('Heavy shells are fewer and bigger; Scatter is three in a fan', () => {
+  const at = (k) => E.gunStats(null, 'standard', k);
+  assert.ok(at('heavy').dmg > at().dmg && at('heavy').rate > at().rate && at('heavy').r > at().r);
+  const shots = oneShot(range('standard', 'scatter'), 0);
+  assert.equal(shots.length, 3);
+  assert.equal(new Set(shots.map(s => Math.sign(Math.round(s.vx)))).size, 3, 'left, middle, right');
+});
+
+test('Spin-up starts slow, ends fast, and forgets when you let go', () => {
+  const w = range('auto', 'spin'), g = gun0(w);
+  E.step(w, 1 / 60, true);
+  const slow = g.cool;
+  for (let i = 0; i < E.SPIN_UP * 60 + 5; i++) { g.heat = 0; E.step(w, 1 / 60, true); }
+  g.cool = 0; g.heat = 0; w.battery.od = 0; w.battery.streak = 0;
+  E.step(w, 1 / 60, true);
+  assert.ok(g.cool < slow * .55, `${g.cool} against ${slow}`);
+  for (let i = 0; i < 90; i++) E.step(w, 1 / 60, false);
+  assert.equal(g.spin, 0);
+});
+
+test('Incendiary rounds burn a craft after the hit, and can finish it', () => {
+  const w = range('auto', 'fire');
+  oneShot(w, 1);
+  const [s] = hurt(w);
+  assert.ok(s.burn > 0);
+  const was = s.hp;
+  E.step(w, 1 / 60);
+  assert.ok(s.hp < was, 'still losing health with nothing hitting it');
+  s.hp = 1e-6; w.hitStop = 0;
+  const n = craft(w).length;
+  E.step(w, 1 / 60);
+  assert.equal(craft(w).length, n - 1);
+});
+
+test('a Lance goes through every craft in its line, once each', () => {
+  const w = range('rail', 'lance');
+  const shot = oneShot(w)[0];
+  const hit = hurt(w);
+  // the column folds across the line of fire at least this often
+  assert.ok(hit.length >= 3, `${hit.length} craft`);
+  assert.ok(hurt(oneShotFrom(range('rail'))).length < hit.length, 'a plain round stops sooner');
+  assert.ok(hit.every(s => 1e6 - s.hp <= shot.dmg * 1.001), 'none of them twice');
+});
+
+test('a Stopper slug gives all of it to one craft, whatever the shop added', () => {
+  const w = range('rail', 'slug');
+  gun0(w).upgrades.munitions = 5;
+  assert.equal(oneShot(w)[0].pierce, 0);
+  assert.equal(hurt(w).length, 1);
+});
+
+test('a Big bomb bursts wider; a Cluster reaches along the column', () => {
+  const spread = (kit) => { const w = range('mortar', kit); w.assistR = 0; oneShot(w); return hurt(w); };
+  assert.ok(spread('wide').length > spread().length);
+  const w = range('mortar', 'cluster');
+  oneShot(w);
+  const at = w.chains[0].segs.flatMap((s, i) => s.hp < 1e6 ? [i] : []);
+  assert.ok(Math.max(...at) - Math.min(...at) >= 6, `from ${at[0]} to ${at.at(-1)}`);
+});
+
+test('an Arc jumps to two craft nearby', () => {
+  const w = range('ion', 'arc');
+  oneShot(w);
+  assert.equal(hurt(w).length, 3);
+});
+
+test('a Short circuit drops the plates, stops repairs and softens the craft', () => {
+  const w = range('ion', 'short', { kind: 'regen' });
+  oneShot(w, 1);
+  const [s] = hurt(w);
+  assert.ok(s.shorted > 0);
+  const was = s.hp;
+  E.step(w, 1 / 60);
+  assert.equal(s.hp, was, 'no repairs while it lasts');
+  const plate = { kind: 'shielded', shorted: 0 }, ahead = { x: 0, y: 1 };
+  assert.equal(E.isDeflected(plate, ahead, 0, -500), true);
+  plate.shorted = 1;
+  assert.equal(E.isDeflected(plate, ahead, 0, -500), false);
+});
+
+test('a column can be killed off entirely by fire and arcs without losing count', () => {
+  // all but the command ships: this column is parked, and they sit out of reach
+  const body = (w) => craft(w).filter(s => s.kind !== 'head').length;
+  for (const [type, kit] of [['auto', 'fire'], ['ion', 'arc'], ['mortar', 'cluster'], ['rail', 'lance']]) {
+    const w = range(type, kit, { hp: .4 });
+    w.chains[0].segs.forEach((s, i) => { s.kind = i ? ['std', 'volatile', 'splitter'][i % 3] : 'head'; s.hp = s.maxhp = i ? .4 : 3; });
+    for (let i = 0; i < 2500 && body(w); i++) {
+      gun0(w).heat = 0;
+      w.battery.ang = -Math.PI / 2 + Math.sin(i / 40) * .7;
+      E.step(w, 1 / 60, true);
+      for (const s of craft(w)) assert.ok(Number.isFinite(s.hp), `${kit}: a craft with no health value`);
+    }
+    assert.equal(body(w), 0, `${kit} clears it`);
+  }
+});

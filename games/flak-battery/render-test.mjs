@@ -901,3 +901,54 @@ test('a gun kicks when it fires, heat sits under it, and the corner shows only t
   assert.match(doc.getElementById('streak').textContent, /×14/);
   assert.deepEqual(g.errors, []);
 });
+
+test('the shop sells both kits once they open, and the numbers follow the one fitted', async () => {
+  const g = await bootAndStart(SHELL);
+  const { world, E, window: w } = g;
+  const doc = w.document;
+  world.scrap = 1000; world.wave = 3; world.shopOpen = true;
+  world.research.best = E.KIT_WAVE - 1;
+  g.frame(1000); openMount(doc, w, 0);
+  assert.equal(doc.querySelector('.kits'), null, 'not before the wave that opens them');
+  world.research.best = E.KIT_WAVE;
+  openMount(doc, w, 0);
+  const buttons = () => [...doc.querySelectorAll('.kits button')];
+  assert.deepEqual(buttons().map(b => b.dataset.kit), Object.keys(E.KITS.standard));
+  const stats = () => doc.getElementById('shop').textContent.match(/×3/) !== null;
+  assert.equal(stats(), false);
+  buttons()[1].dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  assert.equal(world.battery.guns[0].kit, 'scatter');
+  assert.equal(world.scrap, 1000 - E.KIT_COST);
+  assert.equal(stats(), true, 'three rounds a shot');
+  assert.ok(buttons()[1].disabled && /Fitted/.test(buttons()[1].textContent));
+  world.scrap = 0; openMount(doc, w, 0);
+  assert.ok(buttons()[0].disabled, 'and the other cannot be had on credit');
+  assert.deepEqual(g.errors, []);
+});
+
+test('every kit has its own drawing, and fires on a real board', async () => {
+  const Art = await import('./art.js');
+  const g = await bootAndStart(SHELL, { layers: true });
+  const { world, E } = g;
+  assert.deepEqual(Art.KIT_ART, Object.fromEntries(Object.entries(E.KITS).map(([t, k]) => [t, Object.keys(k)])));
+  world.research.best = 99;
+  for (const t of E.GUN_KEYS) world.research.guns[t] = true;
+  E.syncGunUnlocks(world);
+  let now = 1000;
+  const seen = {};
+  for (const pick of [0, 1]) {
+    world.wave = 26; E.spawnWave(world); world.chains[0].s = 2200;
+    world.battery.guns = E.GUN_KEYS.map(t => ({ ...E.makeGun(0, t), kit: Object.keys(E.KITS[t])[pick], barrels: 3 }));
+    E.spreadMounts(world.battery, E.LAYOUT.W);
+    for (const s of world.chains[0].segs) s.hp = s.maxhp *= 20;
+    for (let i = 0; i < 240; i++) {
+      for (const gun of world.battery.guns) gun.heat = 0;
+      E.step(world, 1 / 60, true);
+      g.frame(now += 16);
+      for (const s of world.chains.flatMap(c => c.segs)) for (const k of ['burn', 'shorted']) if (s[k] > 0) seen[k] = true;
+      if (!world.running) break;
+    }
+  }
+  assert.deepEqual(Object.keys(seen).sort(), ['burn', 'shorted']);
+  assert.deepEqual(g.errors, []);
+});
