@@ -1,6 +1,6 @@
 # STATUS
 
-Last updated: 2026-12-27 (v62 — Bulkhead's first phone feedback: flicks and double-tap zoom; next is more of it)
+Last updated: 2026-12-27 (v63 — Choke Point is shorter and ends harder; next is its new look)
 
 ## Read this first
 
@@ -24,6 +24,21 @@ Serve the repo first — the shells use ES modules, so `file://` won't work:
 - **Choke Point** ([games/choke-point/choke-point.html](games/choke-point/choke-point.html)) — playable and complete, and **winnable**: grid tower-defense, four tower classes (node/breaker/coil, plus Sever earned on Medium) that level themselves from combat XP, a persistent per-class armory of six tracks, five circuits and three difficulties all earned by winning, components economy, core integrity, per-tower targeting priority, lossless rotation. Tap or drag to build; tap or drag a built tower to move it.  Verified in a browser (build/economy, wave spawn+clear, kills, leaks→game over, score persistence, transpose rotation + pause, upgrade popup, audio mute), and played on a phone each round — touch build/move and the portrait transpose are the primary path.
 
 **All tests pass** — run them with `node --test games/*/engine.test.js shared/*.test.js` (logic) and `node --test games/*/render-test.mjs games/*/resume-test.mjs shared/*-test.mjs` (shells and cabinets, after `npm install --no-save jsdom canvas`). The counts move every build, so they are in each build's notes rather than here.
+
+## v63 — Choke Point's pacing (2026-12-27)
+
+First step of an overhaul of both invasion games the owner approved: (1) this, (2) Choke Point's new look, (3) Flak Battery's special waves, (4) Flak Battery's new look. The art is being reviewed on a concept page first: cubes and spheres, drawn as real equipment.
+
+- **Wins at 30 / 45 / 60**, from 50 / 100 / 150. Wins already earned stay earned.
+- **Waves stop growing at 18 and toughen instead.** Simulated defences used to hold Easy from wave 20 to 50 without a scratch.
+- **Circuits 3-5 open 60 components richer** and climb more gently; Hard and Medium also open richer.
+- **The armory is cheaper**, to match shorter runs: about 26 Easy runs for all of it, close to before.
+- **Sever**: 24 instead of 30, longer reach, wider mark.
+- **The wave button shows the next wave.**
+
+All numbers come from a simulated player, not a person. It does not rush, retarget or move towers. On Hard it lost circuit 1 with a level-3 armory and just won with level 4.
+
+Open: does it feel right on a phone? Approved but not built: a bonus for starting a wave early, and three late enemies including a boss lander.
 
 ## v62 — round 21: Bulkhead on a phone (2026-12-27)
 

@@ -2237,3 +2237,14 @@ Added while building, and open to the owner's say:
 
 - **Bulkhead's first phone report said flicks sometimes misread.** v61's tests used evenly paced strokes. Strokes shaped like a thumb's (slow, fast, slow, angled, sampled at 60Hz) showed about 31% of flicks read as lowering, because the check looked at the last 90ms, where the thumb is already slowing. It now judges the last downward stroke as a whole. **An unwanted drop is worse than a missed one**, so the thresholds lean that way. The numbers come from simulated strokes; the phone decides.
 - **Double-tap zoom is off in every game**, in two places: `touch-action` in `shared/theme.css`, and `shared/tap.js` cancelling a touch's default action on the board, since iOS ignores `user-scalable=no` and has not always honoured `touch-action`. Pinch zoom and scrolling still work outside the board.
+
+## 2026-12-27 — Choke Point is shorter, and late waves get tougher instead of longer
+
+Measured with a simulated player before changing anything: with Breaker in the mix, Easy's circuit 1 was held from wave 20 to 50 with no core lost and 15,000+ components unspent, and those 30 waves took about 65 of the run's 76 minutes. Wave 50 sent 973 enemies.
+
+- **Wins at 30 / 45 / 60, and wave size capped at 18.** Length was standing in for difficulty. Health past wave 15 now carries the climb (`late`, one dial per difficulty; smaller on the longer ones).
+- **Prices follow run length.** An Easy win now pays about a quarter of what it did, so the armory's base prices halved and its step eased from 2.75 to 2.35. The 8-to-30-run rule is unchanged.
+- **Short roads get their own purse and climb.** Circuit 2 to 3 was a cliff: the same numbers, a third of the road.
+- **Coil was left alone, Sever was not.** Under the new curve, Medium defences with Coil won and those without lost around wave 40. Sever changed nothing until its range, splash and price moved.
+- **Hard still opens poorer than Medium.** Raising Hard alone broke the ladder test, which was right; Medium rose too.
+- **The preview lives in the Start button.** A row of its own would come out of the board.

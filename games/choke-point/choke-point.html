@@ -93,6 +93,12 @@
     box-shadow:inset 0 2px 6px rgba(0,0,0,.45);font-weight:700;
     transform:translateY(1px);
   }
+  #startWave{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+  #startWave .wv{white-space:nowrap;letter-spacing:.02em}
+  #startWave .nx{display:flex;align-items:center;justify-content:center;gap:2px;height:13px;
+    padding:0 4px;background:#0b1418;border-radius:3px;pointer-events:none}
+  #startWave .nx i{width:6px;height:6px}
+  #startWave .nx em{font:700 10px/1 'Chivo Mono',monospace;letter-spacing:0;text-transform:none;white-space:nowrap}
   /* An unavailable one is plainly dead rather than dimly similar to a live
      one. */
   #waveRow button:disabled{opacity:.35;box-shadow:none}
@@ -103,7 +109,8 @@
      than the `#waveRow button` rule above (id beats id, but id+element beats
      id alone), so it would silently lose and every button would come out the
      same width. */
-  #waveRow #startWave, #waveRow #rushWave{flex:2 1 0}
+  #waveRow #startWave{flex:2.5 1 0;padding:8px 2px}
+  #waveRow #rushWave{flex:2 1 0}
   /* The icon buttons carry a glyph rather than a word, so they need the size a
      glyph needs — at 16px the continuous and armory marks were small enough to
      be guessed at rather than read. */
@@ -807,7 +814,7 @@ controls.append(waveRow);
 const startBtn = document.createElement('button');
 startBtn.id = 'startWave';
 startBtn.type = 'button';
-startBtn.textContent = 'Start Wave';
+startBtn.innerHTML = '<span class="wv">Start</span><span class="nx"></span>';
 startBtn.addEventListener('click', () => { if (world.running) E.startWave(world); syncPalette(); });
 waveRow.append(startBtn);
 
@@ -904,7 +911,25 @@ shopBtn.setAttribute('aria-label', 'Purchase upgrades');
 shopBtn.addEventListener('click', () => openShop());
 waveRow.append(shopBtn);
 
+/* The Start button says what it will send: a cube per enemy type in that type's
+   own colour, or the name of one you have not met. It lives in the button
+   because a row of its own would come off the board's height. */
+let previewed = -1;
+function syncPreview() {
+  const n = world.wave + 1;
+  if (n === previewed) return;
+  previewed = n;
+  const roster = E.waveRoster(n), fresh = roster.find(r => r.isNew && n > 1);
+  startBtn.querySelector('.wv').textContent = n === 1 ? 'Start' : (E.isSurgeWave(n) ? 'Surge ' : 'Wave ') + n;
+  startBtn.querySelector('.nx').innerHTML = fresh
+    ? `<em style="color:${E.ENEMY_TYPES[fresh.type].col}">New: ${E.ENEMY_TYPES[fresh.type].name}</em>`
+    : roster.map(r => `<i style="background:${E.ENEMY_TYPES[r.type].col}"></i>`).join('');
+  startBtn.setAttribute('aria-label', `Start wave ${n}: `
+    + roster.map(r => `${r.count} ${E.ENEMY_TYPES[r.type].name}`).join(', '));
+}
+
 function syncPalette() {
+  syncPreview();
   /* Selection is sticky, and unaffordable is a *look* rather than a disabled
      button. v26 got this wrong twice over: it disabled the buttons, so you
      could not pick the thing you were saving up for, and then when the money
@@ -1406,7 +1431,7 @@ const pause = makeMenu({
   extra: settingsEl,
   rows: [
     ['Build', 'Pick a tower, tap a cell.'],
-    ['Wave', 'Start Wave. Kills pay components.'],
+    ['Wave', 'The wave button shows what is coming. Tap to send it. Kills pay components.'],
     ['Adjust', 'Tap a tower to retarget, move or sell. Drag to move.'],
   ],
   notes: [
@@ -1511,7 +1536,7 @@ function countRun() {
    endless, so the best possible run ended the same way as the worst, with the
    core breached. Now clearing the difficulty's win wave takes the board, banks
    the unlock, and offers both doors — because a player who has just built
-   something that survives 50 waves may well want to see how far it goes, and
+   something that survives 30 waves may well want to see how far it goes, and
    there is no reason to make them choose between that and the reward. */
 const contBtnEl = document.createElement('button');
 contBtnEl.type = 'button';

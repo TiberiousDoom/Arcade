@@ -220,8 +220,8 @@ export const TOWER_TYPES = {
      than 0 for the reason the note above Node's gives — a zero base makes that
      armory track a silent no-op that the armory still charges for. */
   sever: {
-    name: 'Sever', cost: 30, col: '#ff5fd0', blurb: 'Marks a target: no healing, and it takes more',
-    base: { range: 100, rate: 1.0, dmg: 3, splash: 16, slow: 0, slowDur: 0 },
+    name: 'Sever', cost: 24, col: '#ff5fd0', blurb: 'Marks a target: no healing, and it takes more',
+    base: { range: 120, rate: 1.0, dmg: 3, splash: 34, slow: 0, slowDur: 0 },
     spec: 'rate', weak: 'dmg',
     mark: MARK_BRITTLE, markDur: MARK_DUR,
   },
@@ -371,6 +371,10 @@ export function chainEvery(level) {
    240 -> 13,700 rather than the original 95 -> 1,900. Filling one class's
    speciality is a campaign's work; filling everything is not meant to happen.
    
+   v63 halved the base prices and eased the step, because runs got shorter: an
+   Easy win now earns about a quarter of what it did, so at the old prices a
+   full armory would have cost ~90 runs. This keeps it at ~26.
+
    Balance numbers, so: measured, not played. */
 /* The two earned tracks are dearer than the four open ones, and priced flat —
    neither `spec` nor `weak` for anybody. A track you had to hold a circuit on
@@ -379,8 +383,8 @@ export function chainEvery(level) {
    argument. Veterancy is the dearest thing in the armory because it compounds
    with everything else: it does not raise the ceiling, it raises how fast you
    reach it, which is worth more the longer a run goes. */
-const CLASS_BASE_COST = { dmg: 240, rate: 222, range: 202, splash: 222,
-                          chain: 300, veterancy: 340 };
+const CLASS_BASE_COST = { dmg: 120, rate: 111, range: 101, splash: 111,
+                          chain: 150, veterancy: 170 };
 /** A class buys its speciality at a discount and its opposite at a surcharge. */
 export const SPEC_DISCOUNT = 0.6;
 export const WEAK_PENALTY = 1.8;
@@ -393,7 +397,7 @@ export const WEAK_PENALTY = 1.8;
  *  curve in the repo (Flak Battery's branches run about 1.75x a tier, its
  *  mounts about 1.6x a step): the last level costs twelve times the first, and
  *  a full track runs roughly double what it did. */
-export const CLASS_COST_STEP = 2.75;
+export const CLASS_COST_STEP = 2.35;
 
 export function newClassUpgrades() {
   const out = {};
@@ -597,16 +601,34 @@ export const SLOW_BRITTLE = 1.4;
    towers still win every exchange, each one just takes longer. Cutting the
    income as well is what makes a hard board a question about what you can
    afford rather than about your patience. */
+/* v63: runs are shorter and end harder. They were 50 / 100 / 150 waves, and
+   simulated defences that included Breaker held Easy's circuit 1 from wave 20
+   to 50 without losing any core, over about 65 more minutes. `late` is
+   how much health each wave past `LATE_FROM` adds, and it is smaller on the
+   harder settings because their runs go on longer (see `hpScale`). Hard's
+   opening purse went up because 30 components bought two Nodes, which lost on
+   wave 2 whatever you did with them. */
 export const DIFFICULTIES = {
-  easy:   { name: 'Easy',   hp: 1.0,  components: 55, integrity: 20, bounty: 1,    xp: 1,    winWave: 50 },
-  medium: { name: 'Medium', hp: 1.35, components: 40, integrity: 14, bounty: 1,    xp: 0.7,  winWave: 100 },
-  hard:   { name: 'Hard',   hp: 1.9,  components: 30, integrity: 10, bounty: 0.75, xp: 0.45, winWave: 150 },
+  easy:   { name: 'Easy',   hp: 1.0,  late: 0.40, components: 55, integrity: 20, bounty: 1,    xp: 1,    winWave: 30 },
+  medium: { name: 'Medium', hp: 1.35, late: 0.25, components: 48, integrity: 14, bounty: 1,    xp: 0.7,  winWave: 45 },
+  hard:   { name: 'Hard',   hp: 1.7,  late: 0.10, components: 42, integrity: 10, bounty: 0.75, xp: 0.45, winWave: 60 },
 };
 export const DIFFICULTY_KEYS = Object.keys(DIFFICULTIES);
 /* Easy is the default now, not medium: it is the only difficulty a new player
    has, since the other two are earned. */
 export const DEFAULT_DIFFICULTY = 'easy';
 export const diffOf = (k) => DIFFICULTIES[k] || DIFFICULTIES[DEFAULT_DIFFICULTY];
+
+/** Circuits from this index on are short: 10 to 14 cells against 31 and 36. */
+export const SHORT_ROADS = 2;
+/** What a short road adds to the opening purse, and how much of the late
+ *  health climb it keeps. There is far less time to shoot there, so the same
+ *  numbers made circuit 3 a cliff after circuit 2 rather than a step. */
+export const SHORT_ROAD_PURSE = 60;
+export const SHORT_ROAD_LATE = 0.65;
+/** Components a run opens with on this difficulty and circuit. */
+export const startComponents = (difficulty, routeIndex = 0) =>
+  diffOf(difficulty).components + (routeIndex >= SHORT_ROADS ? SHORT_ROAD_PURSE : 0);
 
 /** The wave that wins a run at this difficulty. */
 export const winWave = (difficulty) => diffOf(difficulty).winWave;
@@ -889,8 +911,13 @@ export const isSurgeWave = (wave) => wave > 0 && wave % 10 === 0;
 export const SURGE_COUNT = 1.6;
 export const SURGE_HP = 1.35;
 
-export function wavePlan(wave) {
-  const surge = isSurgeWave(wave);
+/** Waves stop growing here. Past it they get tougher instead of longer: wave 50
+ *  used to send 973 enemies over four minutes, which was a wait, not a fight. */
+export const WAVE_SIZE_CAP = 18;
+
+export function wavePlan(n) {
+  const surge = isSurgeWave(n);
+  const wave = Math.min(n, WAVE_SIZE_CAP);
   const groups = [{ type: 'surge', count: 6 + wave * 2 + past5(wave) * 2, gap: 0.7 }];
   if (wave >= ENEMY_UNLOCK.spark) groups.push({ type: 'spark', count: 3 + Math.floor(wave / 2) + past5(wave), gap: 0.45 });
   // swarms come in a tight burst — that clustering is what makes splash pay
@@ -926,6 +953,16 @@ export function wavePlan(wave) {
   return groups;
 }
 
+/** What a wave sends, totalled by type in the order types were introduced. For
+ *  the shell's next-wave preview, so it can never disagree with the plan. */
+export function waveRoster(wave) {
+  const n = {};
+  for (const g of wavePlan(wave)) n[g.type] = (n[g.type] || 0) + g.count;
+  return enemiesForWave(wave).filter(t => n[t]).map(type => ({
+    type, count: n[type], isNew: ENEMY_UNLOCK[type] === wave,
+  }));
+}
+
 /** How far into a group the next one starts. Groups used to run strictly end
  *  to end with a breath between, so a wave was a sequence of single-type
  *  problems solved one at a time — the Sparks were gone before the Loads
@@ -936,9 +973,15 @@ export const GROUP_OVERLAP = 0.55;
 /** Enemy hp is multiplied by this, so late waves stay threatening without new
  *  tables. +12% a wave to start, and a second +8% for every wave past the
  *  fifth — same "bend it, don't tilt it" shape as `wavePlan` above, for the
- *  same reason: the early waves were already right. */
-export function hpScale(wave, difficulty = DEFAULT_DIFFICULTY) {
-  const base = (1 + (wave - 1) * 0.12 + past5(wave) * 0.08) * diffOf(difficulty).hp;
+ *  same reason: the early waves were already right.
+ *
+ *  Past `LATE_FROM` the difficulty's own `late` multiplies on top, because by
+ *  then towers are levelling and the armory is being bought, and both compound. */
+export const LATE_FROM = 15;
+export function hpScale(wave, difficulty = DEFAULT_DIFFICULTY, routeIndex = 0) {
+  const late = 1 + diffOf(difficulty).late * (routeIndex >= SHORT_ROADS ? SHORT_ROAD_LATE : 1)
+    * Math.max(0, wave - LATE_FROM);
+  const base = (1 + (wave - 1) * 0.12 + past5(wave) * 0.08) * diffOf(difficulty).hp * late;
   return isSurgeWave(wave) ? base * SURGE_HP : base;
 }
 
@@ -975,7 +1018,7 @@ export function createWorld(opts = {}) {
     waveActive: false,
     betweenWaves: true,
     difficulty,
-    components: D.components,
+    components: startComponents(difficulty, routeIndex),
     integrity: D.integrity,
     /* The armory. Lives on the world so the engine stays the only thing that
        resolves stats, but it is the *shell* that loads and saves it — the
@@ -1020,7 +1063,7 @@ export function resetGame(w, opts = {}) {
   w.rushing = false;
   if (DIFFICULTIES[opts.difficulty]) w.difficulty = opts.difficulty;
   const D = diffOf(w.difficulty);
-  w.components = D.components; w.integrity = D.integrity;
+  w.components = startComponents(w.difficulty, w.routeIndex); w.integrity = D.integrity;
   w.score = 0; w.over = false;
   w.won = false; w.justWon = false; w.wavesCleared = 0;
   w.seed = 20260722;
@@ -1198,7 +1241,7 @@ export function setRush(w, on) {
    tank's swarm is part of the wave the tank came from. */
 function spawnEnemy(w, type, dist = 0, wave = w.wave) {
   const E = ENEMY_TYPES[type];
-  const hp = Math.round(E.hp * hpScale(w.wave, w.difficulty));
+  const hp = Math.round(E.hp * hpScale(w.wave, w.difficulty, w.routeIndex));
   const e = { type, dist, hp, maxhp: hp, speed: E.speed, r: E.r, slow: 0, marked: 0, wave };
   // a deployer counts down to its next stop, then sits still while unloading
   if (E.deploys) { e.deployIn = E.deployEvery; e.stopFor = 0; }

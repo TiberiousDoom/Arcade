@@ -252,6 +252,27 @@ test('a press slid off a button does nothing when it is let go', async () => {
   assert.deepEqual(g.errors, [], 'the tap guard threw');
 });
 
+test('the wave button says what it will send', async () => {
+  const g = await bootAndStart(SHELL, seasoned());
+  const { world } = g;
+  const E = await import('./engine.js');
+  const start = g.window.document.getElementById('startWave');
+  const cubes = () => start.querySelectorAll('.nx i').length;
+  for (const n of [4, 7, 10, 25]) {
+    world.wave = n - 1;
+    g.frame(1000 + n * 20);
+    const roster = E.waveRoster(n), fresh = roster.find(r => r.isNew);
+    assert.match(start.textContent, new RegExp(`${E.isSurgeWave(n) ? 'Surge' : 'Wave'} ${n}`));
+    for (const r of roster) {
+      assert.ok(start.getAttribute('aria-label').includes(`${r.count} ${E.ENEMY_TYPES[r.type].name}`),
+        `wave ${n} should announce ${r.type}`);
+    }
+    if (fresh) assert.ok(start.textContent.includes(`New: ${E.ENEMY_TYPES[fresh.type].name}`));
+    else assert.equal(cubes(), roster.length, 'one cube per type');
+  }
+  assert.deepEqual(g.errors, []);
+});
+
 test('a palette selection survives going broke', async () => {
   const g = await bootAndStart(SHELL, seasoned());
   const { world, window: w } = g;

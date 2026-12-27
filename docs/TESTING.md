@@ -1,24 +1,24 @@
-# Device test checklist — build v62
+# Device test checklist — build v63
 
 For a real phone, via **https://tiberiousdoom.github.io/Arcade/**. These are the
 questions a desk cannot answer — thumb reach, legibility at real size, frame
 rate, and whether the balance numbers are any good. Every item here was
 reviewed only at a desk, through node-canvas or a desktop browser.
 
-Rewritten 2026-10-13 for v49, updated for v62. The v22 checklist it replaces had sat for 27
+Rewritten 2026-10-13 for v49, updated for v63. The v22 checklist it replaces had sat for 27
 builds; the items it asked about have since been answered in feedback rounds,
 superseded by later builds, or carried forward below. When a section is
 settled, record the outcome in STATUS.md and delete the section.
 
 ---
 
-## 0. First: confirm you're on v62
+## 0. First: confirm you're on v63
 
 The service worker serves cache-first, so a phone keeps running an old build
 until the new worker takes over, and every observation below would then be
 about the wrong code.
 
-- [ ] Open any game's menu and check the bottom line reads **Arcade v62**.
+- [ ] Open any game's menu and check the bottom line reads **Arcade v63**.
 - [ ] If it doesn't: fully close the app, reopen, and reload once more. The
       first load installs the new worker, the second reads from it.
 
@@ -66,7 +66,6 @@ Nobody has reported from these waves on glass.
 
 ## 3. Choke Point — the replay rewards and the late board
 
-- [ ] **Sever** (earned on Medium): worth a slot on a crowded board at all?
 - [ ] **The Chain and Veterancy tracks**, and `MARK_BRITTLE`/`CHAIN_EVERY` —
       all measured, none played.
 - [ ] **Circuits 4 and 5** get their difficulty from *shape*, not just length.
@@ -123,7 +122,7 @@ was judged at a desk and on the art bench only.
 - [ ] **Resume**: background it mid-wave, reopen, Continue — same invaders,
       same bunker damage?
 
-## 3d. Bulkhead — first play (v61, updated for v62)
+## 3d. Bulkhead — first play (v61, updated for v63)
 
 Opens at Shield Wall wave 5 held (the direct link works regardless).
 
@@ -154,10 +153,15 @@ Best judged as a new player: clear the site data for the Pages URL first
 - [ ] On the **second run**, Range and Splash are in the armory.
 - [ ] On your own phone without clearing anything: nothing you had is locked.
 
-## 4. Choke Point — the win waves
+## 4. Choke Point: the new pacing (v63)
 
-- [ ] Easy is won at wave 50, Medium 100, Hard 150. How long does an Easy win
-      take — twenty minutes, or an hour?
+- [ ] Easy is now won at wave 30, Medium 45, Hard 60. About how long does a win
+      take you, and did you use the 2x and 4x buttons?
+- [ ] After wave 20, does it feel dangerous, unfair, or still too easy?
+- [ ] Circuits 3 to 5 start with 60 more components. Is the opening still a wall?
+- [ ] The wave button shows a cube per enemy type, or "New:" and a name. Can you
+      read it at a glance? Does anything spill off it once +5 is there?
+- [ ] Sever costs less, reaches further and marks a wider area. Do you buy it?
 
 ## 5. The whole app
 
