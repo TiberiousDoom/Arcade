@@ -297,6 +297,18 @@
   .empMeta .xpline i{display:block;height:100%;background:var(--accent);transition:width .2s ease-out}
   .addCard{align-items:center;justify-content:center;border-style:dashed;
     border-left-style:dashed;min-height:110px;color:var(--dim)}
+  /* what is coming next, above the guns it should be spent on */
+  .scout{grid-column:1/-1;border:1px solid var(--line);border-left:3px solid var(--dim);background:#0b1a20;
+    border-radius:3px;padding:9px 10px;display:flex;flex-direction:column;gap:6px}
+  .scout.set{border-left-color:var(--brass)}
+  .scout h3{font-size:13px;letter-spacing:.06em;color:var(--bone);font-weight:700}
+  .scout.set h3{color:var(--brass)}
+  .scout h3 small{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);font-weight:600;margin-right:6px}
+  .scout p{font-size:12px;line-height:1.45;color:#a3b7bd}
+  .scout .craft{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:var(--bone)}
+  .scout .craft i{display:inline-block;width:9px;height:9px;margin-right:5px}
+  .starts{display:flex;flex-wrap:wrap;gap:6px}
+  .starts .chip{min-height:44px;min-width:64px}
   .addCard b{font-size:22px;color:var(--brass);line-height:1}
   .addCard .cost{color:var(--brass)}
   .addCard:disabled{opacity:.4;cursor:default}
@@ -677,6 +689,7 @@ const pause = makeMenu({
     'Cutting mid-column shoves the formation back.',
     'Plated craft glance shots off the front — hit the flank, or fire ion.',
     'The command ship is shielded by its escort. Drop it and the column goes.',
+    'Every tenth wave is a special one. The shop shows what is coming next.',
     'Deep runs arrive with a swarm escort flying over the column. Rounds that meet it are spent on it.',
     'Scrap is spent this run. Research points are kept, and buy guns and deep tiers.',
     'Keyboard: arrows and Space.',
@@ -699,6 +712,7 @@ function frame(now) {
     else if (aimTarget !== null) c.ang = E.slewAim(c.ang, aimTarget, dt);
 
     if (tapPulse > 0) tapPulse = Math.max(0, tapPulse - dt * 4);
+    if (callout && (callout.t -= dt) <= 0) callout = null;
 
     E.step(world, dt, firing);
     // however many kills this frame produced, that is one thud
@@ -1151,6 +1165,8 @@ function renderBarrels(gun) {
 function renderTabs() {
   const host = $('shopTabs');
   host.innerHTML = '';
+  // no run yet, so no guns to pick between: `Begin` builds a fresh battery
+  if (researchScreen) { syncResearchButton(); return; }
 
   /* The **gun** tabs only exist while you are looking at a gun.
 
@@ -1219,6 +1235,8 @@ function renderTabs() {
  *  understood. */
 function syncResearchButton() {
   const btn = $('shopResearch');
+  // before a run there is no battery to go back to, only a place to start from
+  if (researchScreen) { btn.style.display = 'none'; return; }
   const show = hasResearch();
   btn.style.display = show ? '' : 'none';
   if (!show) {
@@ -1231,6 +1249,27 @@ function syncResearchButton() {
   btn.setAttribute('aria-pressed', on ? 'true' : 'false');
 }
 
+/** What the next wave is, before the money is spent. The engine's own count of
+ *  the column it will send, so this can never describe a different one. */
+function scoutCard(wave) {
+  const s = E.scoutWave(wave);
+  const el = document.createElement('div');
+  el.className = 'scout' + (s.setPiece ? ' set' : '');
+  const craft = Object.entries(s.craft).filter(([k]) => k !== 'head' || s.craft.head > 1)
+    .sort((a, b) => b[1] - a[1])
+    .map(([k, n]) => `<span><i style="background:${E.KIND[k].col}"></i>${n} ${E.KIND[k].name}${n > 1 ? 's' : ''}</span>`);
+  if (s.escort) craft.push(`<span><i style="background:${E.SWARM_COL}"></i>${s.escort} escort</span>`);
+  const words = [s.theme.brief, s.theme.counter].filter(Boolean).join(' ');
+  const next = E.nextSetPiece(wave), away = next - wave;
+  el.innerHTML =
+    `<h3><small>Next · Wave ${wave}</small>${s.theme.name}</h3>` +
+    `<div class="craft">${craft.join('')}</div>` +
+    (words ? `<p>${words}</p>` : '') +
+    (s.setPiece ? `<p>Clearing it pays ${E.setPieceBonus(wave)} extra scrap.</p>`
+      : away <= 5 ? `<p>Wave ${next}: ${E.waveTheme(next).name}.</p>` : '');
+  return el;
+}
+
 /* One card per emplacement, all of them at once.
 
    The tabs alone made you pick a mount before you could see it, which is the
@@ -1238,6 +1277,7 @@ function syncResearchButton() {
    carries the gun, its barrels, and how deep its tree is, so the comparison is
    on one screen; tapping one opens that mount's tree. */
 function renderOverview(host) {
+  host.appendChild(scoutCard(world.wave + 1));
   world.battery.guns.forEach((gun, i) => {
     const G = E.GUN_TYPES[gun.type];
     const el = document.createElement('button');
@@ -1573,6 +1613,7 @@ function renderBattery() {
     `<span>Earned for the wave a run reaches, and kept.` +
     (next ? ` Next unlock at wave ${next.wave}; best so far ${E.experience(world)}.` : '') +
     `</span>`;
+  if (researchScreen) { const st = startCard(); if (st) host.appendChild(st); }
   host.appendChild(head);
 
   if (!E.researchOpen(world)) {
@@ -1592,17 +1633,65 @@ function renderBattery() {
     if (!E.researchUnlocked(world, key)) {
       const title = key === 'depth' ? 'Branch depth'
         : key === 'converge' ? 'Convergence'
+        : key === 'stores' ? 'Field stores'
         : E.GUN_TYPES[key]?.name || key;
       const note = key === 'depth' ? `Tiers past ${E.FREE_TIER}, on every branch.`
         : key === 'converge' ? "Fire control for the whole battery."
+        : key === 'stores' ? 'Scrap in hand at the start of every run.'
         : E.GUN_TYPES[key] ? gunBlurb(key) : '';
       host.appendChild(lockedCard(title, wave, note));
       continue;
     }
     if (key === 'depth') depthCards(host);
+    else if (key === 'stores') host.appendChild(storesCard());
     else if (key === 'converge') host.appendChild(convergeCard());
     else host.appendChild(gunResearchCard(key));
   }
+}
+
+/** Scrap in hand at the start of every run. The first thing research can buy. */
+function storesCard() {
+  const have = E.storesLevel(world), max = E.STORES_RP.length, cost = E.storesCost(world);
+  const el = document.createElement('div');
+  el.className = 'branch';
+  el.innerHTML =
+    `<h3>Field stores</h3>` +
+    `<div class="pips">${Array.from({ length: max }, (_, i) => `<i class="${i < have ? 'on' : ''}"></i>`).join('')}</div>` +
+    `<p>Start every run with ${have ? have * E.STORES_SCRAP + ' scrap' : 'some scrap'} in hand` +
+    (cost === null ? '.' : `; next level ${(have + 1) * E.STORES_SCRAP}.`) + `</p>`;
+  const btn = document.createElement('button');
+  const afford = cost !== null && world.research.points >= cost;
+  btn.className = 'buy rp' + (cost !== null && !afford ? ' poor' : '');
+  btn.textContent = cost === null ? 'Maxed' : `${cost} RP`;
+  btn.disabled = !afford;
+  btn.addEventListener('click', () => { buyResearch(() => E.researchStores(world)); });
+  el.appendChild(btn);
+  return el;
+}
+
+/* Where the next run begins. Only drawn once there is a choice, and it keeps
+   the last one made: someone who starts at 20 wants 20 again. */
+let startAt = 1;
+function startCard() {
+  const options = E.deployWaves(world);
+  if (options.length < 2) return null;
+  if (!options.includes(startAt)) startAt = 1;
+  const el = document.createElement('div');
+  el.className = 'scout set';
+  el.innerHTML = `<h3>Start at wave</h3><div class="starts"></div>` +
+    `<p>${startAt === 1 ? 'A run from the beginning.'
+      : `${E.waveTheme(startAt).name}. ${E.startScrap(world, startAt)} scrap to build with first.`}` +
+    ` Research pays for the waves you play.</p>`;
+  for (const n of options) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip' + (n === startAt ? ' on' : '');
+    b.textContent = n;
+    b.setAttribute('aria-pressed', n === startAt ? 'true' : 'false');
+    b.addEventListener('click', () => { startAt = n; renderShop(); });
+    el.querySelector('.starts').appendChild(b);
+  }
+  return el;
 }
 
 /** Run a research purchase and persist it immediately. Written on every
@@ -2059,16 +2148,82 @@ $('shopResearch').addEventListener('click', () => {
 
 $('shopGo').addEventListener('click', () => {
   $('shop').classList.remove('on');
-  /* Two screens share this button. Between waves it advances the wave; on the
-     research screen a fresh run has not started one yet, and calling nextWave
-     there would skip wave 1 before it was ever played. */
-  if (!researchScreen) E.nextWave(world);
-  researchScreen = false;
-  world.running = true;
   started = true;
+  if (researchScreen) {
+    /* The run begins here, so stores bought a moment ago are in hand. Deployed
+       forward it opens in the shop: there is a battery to build first. */
+    E.resetRun(world, startAt);
+    overCued = false;
+    researchScreen = false;
+    if (world.shopOpen) { openShop(); saveNow(); sync(); return; }
+  }
+  else { E.nextWave(world); announce(); }
+  world.running = true;
   firing = false; drag = null;
   sync();
 });
+
+/* A wave with a name says it as it arrives, then gets out of the way. */
+let callout = null;
+function announce() {
+  const T = E.waveTheme(world.wave);
+  callout = T.id === 'mixed' ? null
+    : { t: 2.6, wave: `WAVE ${world.wave}`, name: T.name, brief: T.brief, set: E.isSetPiece(world.wave) };
+}
+function drawCallout() {
+  if (!callout) return;
+  const y = H * 0.36;
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, callout.t / 0.5);
+  ctx.fillStyle = 'rgba(11,20,24,.78)';
+  ctx.fillRect(0, y - 62, W, 120);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(160,184,190,.95)';
+  ctx.font = '700 19px "Chivo Mono",monospace';
+  ctx.fillText(callout.wave, W / 2, y - 30);
+  ctx.fillStyle = callout.set ? '#e8c35a' : '#e6e9e2';
+  ctx.font = '400 34px "Archivo Black",sans-serif';
+  ctx.fillText(callout.name, W / 2, y + 8);
+  ctx.fillStyle = 'rgba(200,214,216,.95)';
+  ctx.font = '400 17px "Chivo Mono",monospace';
+  ctx.fillText(callout.brief, W / 2, y + 40, W - 24);
+  ctx.restore();
+}
+
+/* ---------- blackout ----------
+
+   The one set piece that is about seeing. The engine flies an ordinary column;
+   the dark is laid over it here, with the battery's beam cut out of it and the
+   last stretch left lit, so a craft about to breach is never a surprise. A
+   craft just hit is drawn again on top, which is how sweeping fire finds them.
+   One fill for the lot, however many craft are up there. */
+const BEAM = 0.13;                 // half-angle of the light, in radians
+function drawBlackout() {
+  if (!world.chains.length || E.waveTheme(world.wave).id !== 'blackout') return;
+  const { FLOOR } = world.L, b = world.battery, cx = W / 2, far = H * 1.4;
+  const g = ctx.createLinearGradient(0, FLOOR * 0.7, 0, FLOOR * 0.9);
+  g.addColorStop(0, 'rgba(5,10,13,.8)'); g.addColorStop(1, 'rgba(5,10,13,0)');
+  ctx.save();
+  ctx.fillStyle = g;
+  // two passes, the outer beam wider, so the light has a soft edge
+  for (const half of [BEAM, BEAM * 0.72]) {
+    ctx.beginPath();
+    ctx.rect(-20, -20, W + 40, FLOOR + 20);
+    ctx.moveTo(cx, b.y);
+    ctx.lineTo(cx + Math.cos(b.ang - half) * far, b.y + Math.sin(b.ang - half) * far);
+    ctx.lineTo(cx + Math.cos(b.ang + half) * far, b.y + Math.sin(b.ang + half) * far);
+    ctx.closePath();
+    ctx.fill('evenodd');
+  }
+  ctx.restore();
+  for (const ch of world.chains) {
+    for (let i = 0; i < ch.segs.length; i++) {
+      if (!(ch.segs[i].flash > 0)) continue;
+      const sp = E.segPos(world.path, world.pathLen, ch, i);
+      if (!sp.off) drawSegment(ch.segs[i], sp, E.segHeading(world.path, world.pathLen, ch, i), i, ch.segs.length - 1);
+    }
+  }
+}
 
 /* ---------- perspective ----------
 
@@ -2583,6 +2738,7 @@ function draw() {
   }
 
   drawSwarm();
+  drawBlackout();
 
   // thumb rest: the band below the cannon. Marked out so it reads as a place
   // to hold rather than dead space, and kept dim so it never pulls the eye.
@@ -3039,6 +3195,7 @@ function draw() {
     ctx.fillStyle = f.col; ctx.fillText(f.txt, f.x, f.y);
   }
   ctx.globalAlpha = 1; ctx.textAlign = 'left';
+  drawCallout();
   ctx.restore();          // closes the shake transform
 }
 
@@ -3103,10 +3260,9 @@ $('go').addEventListener('click', () => {
   $('shop').classList.remove('on');
   // only a finished or unstarted run resets
   const restarting = world.over || !world.running;
-  /* Only after a *loss*, not on the first Begin of a session. The ask was to
-     land on research when starting over, and a player who has never played has
-     nothing to spend and no reason to be shown a shop first. */
-  const afterLoss = world.over;
+  /* After a loss, or whenever there is a choice of where to start. A player who
+     has never played has nothing to spend and no reason to see a shop first. */
+  const chooseFirst = world.over || (!world.running && E.deployWaves(world).length > 1);
   if (restarting) { E.resetRun(world); overCued = false; }
   $('banner').classList.add('hide');
   firing = false; drag = null;
@@ -3115,7 +3271,8 @@ $('go').addEventListener('click', () => {
      the only thing a finished run leaves you, and the moment you are most
      likely to want to spend it is the moment you just earned some. The Begin
      button on that screen is what actually starts the wave. */
-  if (afterLoss) {
+  callout = null;
+  if (chooseFirst) {
     openResearch();
     fitStage(); sync();
     return;

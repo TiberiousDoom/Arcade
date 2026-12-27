@@ -74,32 +74,32 @@ export function atS(path, pathLen, s) {
 // even after the previous nerf) — longer waves already mean more kills, so
 // per-kill income needed to come down to compensate.
 export const KIND = {
-  std:      { hp: 4, r: 13, col: '#3fae8f', ring: '#1d6f5b', score: 60,  scrap: 1 },
-  armored:  { hp: 13, r: 15, col: '#7f8fa0', ring: '#4a5765', score: 150, scrap: 4 },
-  volatile: { hp: 3, r: 13, col: '#e0503c', ring: '#7d2517', score: 110, scrap: 3 },
+  std:      { name: 'Drone', hp: 4, r: 13, col: '#3fae8f', ring: '#1d6f5b', score: 60,  scrap: 1 },
+  armored:  { name: 'Plated hull', hp: 13, r: 15, col: '#7f8fa0', ring: '#4a5765', score: 150, scrap: 4 },
+  volatile: { name: 'Fuel barge', hp: 3, r: 13, col: '#e0503c', ring: '#7d2517', score: 110, scrap: 3 },
   // Plated on the leading face: shots from the front glance off, so you must
   // either come at it from the side via a wall bounce or clear a neighbor
   // first to expose the flank.
-  shielded: { hp: 6, r: 14, col: '#4d7fb3', ring: '#2b4d70', score: 200, scrap: 5, shield: true },
+  shielded: { name: 'Shield bearer', hp: 6, r: 14, col: '#4d7fb3', ring: '#2b4d70', score: 200, scrap: 5, shield: true },
   // Heals while it lives. Ignore it and it undoes your chip damage; it never
   // heals past its cap and never comes back once destroyed.
-  regen:    { hp: 8, r: 13, col: '#8f5fb8', ring: '#573a70', score: 180, scrap: 4, regen: 1.1 },
+  regen:    { name: 'Repair tender', hp: 8, r: 13, col: '#8f5fb8', ring: '#573a70', score: 180, scrap: 4, regen: 1.1 },
   // Rare. Killing it splits the chain into two independent snakes instead of
   // paying recoil — a trap that doubles the threat, or a scoring gamble.
-  splitter: { hp: 7, r: 15, col: '#d8763a', ring: '#8a4318', score: 260, scrap: 7, splits: true },
+  splitter: { name: 'Coupled pair', hp: 7, r: 15, col: '#d8763a', ring: '#8a4318', score: 260, scrap: 7, splits: true },
   // Drops a power-up on death. Worth breaking your rhythm for.
   /* A carrier is worth real effort now. At 3hp it fell to a single round of any
      gun, so a drop was a matter of noticing one rather than earning one — and
      with drops off a coin flip on top, the whole system read as weather.
      Tougher, so cracking one open is a decision to spend fire on it while the
      column keeps coming. */
-  carrier:  { hp: 3, r: 14, col: '#e8d5a0', ring: '#a08c50', score: 140, scrap: 4, carries: true },
+  carrier:  { name: 'Cargo pod', hp: 3, r: 14, col: '#e8d5a0', ring: '#a08c50', score: 140, scrap: 4, carries: true },
   // Just plain tough — no special resistance of its own. The railgun is
   // simply the efficient tool against it (`railBonus`, checked in
   // `damageSeg`), the same way armored favors a heavy hitter without being
   // literally immune to anything else.
-  hardened: { hp: 10, r: 14, col: '#5fc9d6', ring: '#2e6b73', score: 240, scrap: 8, railBonus: 1.8 },
-  head:     { hp: 24, r: 17, col: '#c9a227', ring: '#8a6f19', score: 400, scrap: 11 },
+  hardened: { name: 'Lattice hull', hp: 10, r: 14, col: '#5fc9d6', ring: '#2e6b73', score: 240, scrap: 8, railBonus: 1.8 },
+  head:     { name: 'Command ship', hp: 24, r: 17, col: '#c9a227', ring: '#8a6f19', score: 400, scrap: 11 },
 };
 
 /** Shots landing within this angle of a shielded segment's leading face are
@@ -229,9 +229,16 @@ export const HP_PER_WAVE_LATE = 0.24;
 const past20 = (wave) => Math.max(0, wave - 20);
 export const HP_PER_WAVE_LATER = 0.30;
 
+/* Waves 3-7 were the steepest climb in the game: health, length and speed all
+   rise at once, while a first run still owns one gun. A shallow dip in the
+   middle of that stretch, gone by wave 8, so nothing later moves. */
+export const HP_EASE = { 3: 0.95, 4: 0.89, 5: 0.86, 6: 0.89, 7: 0.95 };
+
+const hpRamp = (wave) => 1 + (wave - 1) * HP_PER_WAVE + past7(wave) * HP_PER_WAVE_LATE
+  + past20(wave) * HP_PER_WAVE_LATER;
+
 export function hpScale(wave) {
-  const ramp = 1 + (wave - 1) * HP_PER_WAVE + past7(wave) * HP_PER_WAVE_LATE
-    + past20(wave) * HP_PER_WAVE_LATER;
+  const ramp = (HP_EASE[wave] ?? 1) * hpRamp(wave);
   /* Past the ceiling health keeps climbing, just far more slowly.
      It used to stop dead at `HP_SCALE_MAX`, which it reached at **wave 17** —
      so every wave from there on was identical while the player kept upgrading,
@@ -274,15 +281,18 @@ export function hpScale(wave) {
  *  the head reaches the floor. */
 export const SEGMENT_SPACING = 42;
 
-export function makeChain(count, speed, startS, spacing = SEGMENT_SPACING, wave = 1) {
+/** `column` overrides who is in the chain and how tough its body is (see
+ *  `waveColumn`); without it the wave's ordinary mix is used. */
+export function makeChain(count, speed, startS, spacing = SEGMENT_SPACING, wave = 1, column = null) {
   const segs = [];
   const scale = hpScale(wave);
   for (let i = 0; i < count; i++) {
-    const k = kindForIndex(i, count, wave);
+    const k = column ? column.kinds[i] : kindForIndex(i, count, wave);
     const K = KIND[k];
+    const mul = column && k !== 'head' ? column.mul : 1;
     // scale maxhp too, or hp bars would read wrong and the hit-stop/shake
     // thresholds (which test maxhp) would stay stuck at wave-1 values
-    const hp = Math.max(1, Math.round(K.hp * scale));
+    const hp = Math.max(1, Math.round(K.hp * scale * mul));
     segs.push({ id: nextSegId(), kind: k, hp, maxhp: hp, r: K.r, flash: 0, deflect: 0 });
   }
   return { segs, s: startS, speed, spacing, recoil: 0, split: false };
@@ -323,6 +333,117 @@ export function waveSpeed(wave, pathLength = REF_PATH_LEN) {
   return pathLength / TRAVERSAL_S(wave);
 }
 
+
+/* ---------- who comes, and when ----------
+
+   Every wave is still computed from its number alone: no dice, so wave 30 is
+   the same wave 30 for everyone and can be learned.
+
+   **Set pieces**, every ten waves, bend one rule each and ask for a different
+   answer. **Line-ups**, from `VARIED_FROM`, change who carries the column's
+   health without changing how much there is. That was the hole: from wave 28
+   the column was the same 78 craft in the same order for ever, so nothing about
+   the next wave could change what a player bought before it.
+
+   A set piece's twin command ships are the one exception to "a wave is one
+   column". The note above rejects that as a *general* escalation because a
+   second head adds health in a jump; here the jump is the event, and the body's
+   health is budgeted for it. */
+export const SET_PIECE_EVERY = 10;
+export const SET_PIECES = [
+  { id: 'wedge', name: 'Armoured wedge', brief: 'Plated hulls lead, plain craft follow.',
+    counter: 'Hit hard: Calibre and Velocity.' },
+  { id: 'raid', name: 'Fast raid', brief: 'Half as many craft, moving much faster.',
+    counter: 'Rate of fire, and cool barrels.' },
+  { id: 'twin', name: 'Twin command ships', brief: 'Two command ships, each shielded by its own half.',
+    counter: 'Destroy one and only its half goes.' },
+  { id: 'blackout', name: 'Blackout', brief: 'You see craft that are close, just hit, or in your beam.',
+    counter: 'Sweep the beam to find them.' },
+];
+
+export const VARIED_FROM = 29;
+export const LINEUPS = [
+  { id: 'plated', name: 'Plated column', brief: 'Mostly plated hulls.', counter: 'Heavy rounds.' },
+  { id: 'lattice', name: 'Lattice column', brief: 'Mostly lattice hulls.', counter: 'The Railgun hits these hardest.' },
+  { id: 'shields', name: 'Shield line', brief: 'Mostly shield bearers.', counter: 'Hit the flank, or fire ion.' },
+  { id: 'powder', name: 'Fuel convoy', brief: 'Drones, with a fuel barge every third craft.', counter: 'Each one damages its neighbours when it goes.' },
+  { id: 'mixed', name: 'Mixed column', brief: '', counter: '' },
+];
+const MIXED = LINEUPS[LINEUPS.length - 1];
+
+export const isSetPiece = (wave) => wave > 0 && wave % SET_PIECE_EVERY === 0;
+
+/** What kind of wave this is: `{ id, name, brief, counter }`. */
+export function waveTheme(wave) {
+  if (isSetPiece(wave)) return SET_PIECES[(wave / SET_PIECE_EVERY - 1) % SET_PIECES.length];
+  if (wave < VARIED_FROM) return MIXED;
+  // count ordinary waves only, so a set piece never skips a line-up
+  const passed = Math.floor((wave - 1) / SET_PIECE_EVERY) - Math.floor((VARIED_FROM - 1) / SET_PIECE_EVERY);
+  return LINEUPS[(wave - VARIED_FROM - passed) % LINEUPS.length];
+}
+
+/** The next set piece strictly after `wave`. */
+export const nextSetPiece = (wave) => (Math.floor(wave / SET_PIECE_EVERY) + 1) * SET_PIECE_EVERY;
+
+const RAID_COUNT = 0.5, RAID_SPEED = 1.3;
+const WEDGE_FRONT = 0.28;
+const LINEUP_KIND = { plated: 'armored', lattice: 'hardened', shields: 'shielded' };
+/** Body health against an ordinary column of the same wave. The raid is short
+ *  because its time is. */
+const THEME_HEALTH = { wedge: 0.9, raid: 0.45, twin: 0.9, blackout: 0.85 };
+
+/** Everything that decides a wave's column: craft in order, the body's health
+ *  multiplier, pace, and where a second command ship starts (0 for none). */
+export function waveColumn(wave) {
+  const theme = waveTheme(wave);
+  const full = waveCount(wave);
+  const base = Array.from({ length: full }, (_, i) => kindForIndex(i, full, wave));
+  let kinds = base.slice(), speed = 1, second = 0;
+
+  if (theme.id === 'wedge') {
+    const front = Math.round(full * WEDGE_FRONT);
+    kinds = base.map((k, i) => i === 0 || k === 'splitter' ? k
+      : i <= front ? 'armored'
+      : k === 'armored' || k === 'hardened' ? 'std' : k);
+  } else if (theme.id === 'raid') {
+    const n = Math.round(full * RAID_COUNT);
+    kinds = Array.from({ length: n }, (_, i) => kindForIndex(i, n, wave));
+    speed = RAID_SPEED;
+  } else if (theme.id === 'twin') {
+    second = Math.floor(full / 2);
+    kinds[second] = 'head';
+  } else if (theme.id === 'powder') {
+    kinds = base.map((k, i) => k === 'head' || k === 'splitter' || k === 'carrier' ? k
+      : i % 3 === 0 ? 'volatile' : 'std');
+  } else if (LINEUP_KIND[theme.id]) {
+    // carriers and splitters keep their places: drops and splits are the
+    // game's own rhythm, not part of what a line-up is asking
+    kinds = base.map((k, i) => k === 'head' || k === 'splitter' || k === 'carrier' ? k
+      : i % 3 ? LINEUP_KIND[theme.id] : 'std');
+  }
+
+  const body = (list) => list.reduce((a, k) => a + (k === 'head' ? 0 : KIND[k].hp), 0);
+  const mul = theme === MIXED ? 1
+    : (THEME_HEALTH[theme.id] ?? 1) * body(base) / body(kinds);
+  return { theme, kinds, mul, speed, second };
+}
+
+/** What the shop can say about a wave before it comes: its theme, how many of
+ *  each craft, and the escort. */
+export function scoutWave(wave) {
+  const { theme, kinds } = waveColumn(wave);
+  const craft = {};
+  for (const k of kinds) craft[k] = (craft[k] || 0) + 1;
+  return { wave, theme, setPiece: isSetPiece(wave), total: kinds.length, craft, escort: escortCount(wave) };
+}
+
+/** Scrap for clearing a set piece, on top of what its craft pay. */
+export const setPieceBonus = (wave) => isSetPiece(wave) ? 40 + wave * 4 : 0;
+
+/** All the scrap a wave holds, if every craft in it is destroyed. */
+export function waveScrap(wave) {
+  return waveColumn(wave).kinds.reduce((a, k) => a + KIND[k].scrap, 0) + setPieceBonus(wave);
+}
 
 export function segPos(path, pathLen, ch, i) {
   return atS(path, pathLen, ch.s - i * ch.spacing);
@@ -672,17 +793,19 @@ export function experience(w) {
 
    It is a ladder now, measured in the same currency as the branch ramp —
    `experience(w)`, the best wave *ever* reached, carried in `research.best`.
-   Nothing at all until wave 10; a category every ten waves after that. The
-   first rung is the standard cannon, deliberately: it is the gun every run
+   Field stores at wave 5, small and cheap, so a short first run has something
+   to buy; then a category every ten waves from 10. The first of those is the
+   standard cannon, deliberately: it is the gun every run
    starts with and therefore the one whose marks are worth the most, and
    opening with a thing the player already owns explains what research *is*
    before it starts offering things they have never seen.
 
    The gate is on the best wave, not the current one, so a veteran starting a
    new run has everything they have earned in the first shop and never re-earns
-   it. `RESEARCH_UNLOCK` keys are gun types plus the two other categories
-   (`converge`, `depth`). */
+   it. `RESEARCH_UNLOCK` keys are gun types plus the other categories
+   (`stores`, `converge`, `depth`). */
 export const RESEARCH_UNLOCK = {
+  stores: 5,
   standard: 10,
   auto: 20,
   converge: 30,
@@ -836,6 +959,7 @@ export function createWorld(opts = {}) {
     chains: [], shots: [], bits: [], floaters: [],
     swarm: [],                      // the escort, from SWARM_WAVE on
     wave: 1, score: 0, scrap: 0,
+    startWave: 1,                   // where this run began (see `deployWaves`)
     /* What this run may fit. Derived from `research.guns` below rather than
        owned: research is permanent, this is the run's view of it. */
     gunUnlocks: { auto: false, rail: false, mortar: false, ion: false },
@@ -960,8 +1084,11 @@ export function swarmHp(wave) {
    same pattern every run, which is what makes it something to learn. */
 const SWARM_PHASE_STEP = Math.PI * (3 - Math.sqrt(5));
 
+/** The escort a wave really flies: none on a raid, which outruns it. */
+export const escortCount = (wave) => waveTheme(wave).id === 'raid' ? 0 : swarmCount(wave);
+
 export function makeSwarm(wave) {
-  const n = swarmCount(wave);
+  const n = escortCount(wave);
   const hp = swarmHp(wave);
   const out = [];
   for (let i = 0; i < n; i++) {
@@ -1035,10 +1162,14 @@ function damageSwarm(w, idx, dmg) {
 export const SWARM_COL = '#d8d0ff';
 
 export function spawnWave(w) {
-  // One column. Splitters still make more of them mid-wave; see the note above
-  // hpScale for why the *spawn* does not.
-  w.chains = [makeChain(waveCount(w.wave), waveSpeed(w.wave, w.pathLen), -30,
-                        SEGMENT_SPACING, w.wave)];
+  // One column, bar a set piece's twin command ships (see `waveColumn`).
+  // Splitters still make more of them mid-wave.
+  const col = waveColumn(w.wave);
+  const speed = waveSpeed(w.wave, w.pathLen) * col.speed;
+  const chain = (from, to) => makeChain(to - from, speed, -30 - from * SEGMENT_SPACING,
+    SEGMENT_SPACING, w.wave, { kinds: col.kinds.slice(from, to), mul: col.mul });
+  const n = col.kinds.length;
+  w.chains = col.second ? [chain(0, col.second), chain(col.second, n)] : [chain(0, n)];
   w.shots = []; w.bits = []; w.floaters = [];
   w.pickups = [];
   w.swarm = makeSwarm(w.wave);
@@ -1062,7 +1193,7 @@ export function snapshot(w) {
   const b = w.battery;
   return {
     wave: w.wave, score: w.score, scrap: w.scrap,
-    breaches: w.breaches,
+    breaches: w.breaches, startWave: w.startWave,
     over: w.over, waveClear: w.waveClear, clearTimer: w.clearTimer,
     shopOpen: w.shopOpen,
     /* `gunUnlocks` is deliberately NOT stored. It stopped being run state in
@@ -1111,6 +1242,7 @@ export function hydrate(w, snap) {
 
   w.wave = snap.wave; w.score = snap.score ?? 0; w.scrap = snap.scrap ?? 0;
   w.breaches = snap.breaches ?? 0;
+  w.startWave = snap.startWave ?? 1;
   w.over = !!snap.over;
   w.waveClear = !!snap.waveClear; w.clearTimer = snap.clearTimer ?? 0;
   w.shopOpen = !!snap.shopOpen;
@@ -1177,8 +1309,36 @@ export function hydrate(w, snap) {
   return true;
 }
 
-export function resetRun(w) {
-  w.wave = 1; w.score = 0; w.scrap = 0;
+/* ---------- deploying forward ----------
+
+   A veteran's first ten waves are a formality. A run may start at any set piece
+   already beaten, with the scrap those waves pay, and it opens in the shop so
+   there is a battery to build before anything arrives. Less scrap was tried in
+   simulation and made a start at 10 much worse than playing there. What it
+   costs is the score and the research those waves would have earned.
+
+   Research is paid only for waves actually played (`researchEarned`), or
+   starting at 30 and losing at once would be the best-paid thing in the game. */
+/** Waves this player may start at, always including 1. */
+export function deployWaves(w) {
+  const best = w.research?.best ?? 1;
+  const out = [1];
+  for (let n = SET_PIECE_EVERY; n < best; n += SET_PIECE_EVERY) out.push(n);
+  return out;
+}
+
+/** Scrap in hand on starting at `from`. */
+export function startScrap(w, from = 1) {
+  let sum = 0;
+  for (let n = 1; n < from; n++) sum += waveScrap(n);
+  return sum + storesLevel(w) * STORES_SCRAP;
+}
+
+/** Start again, at wave 1 or at any wave `deployWaves` offers. */
+export function resetRun(w, from = 1) {
+  if (!deployWaves(w).includes(from)) from = 1;
+  w.wave = 1; w.score = 0; w.scrap = startScrap(w, from);
+  w.startWave = from;
   w.over = false; w.breaches = 0;
   // upgrades live on the guns, and makeBattery below builds fresh ones
   w.pickups = []; w.effects = {}; w.shieldCharges = 0; w.dropSeed = 987654321;
@@ -1193,6 +1353,12 @@ export function resetRun(w) {
   w.cannon = w.battery;
   w.cannon.x = w.L.W / 2;
   spawnWave(w);
+  if (from > 1) {
+    // as if the wave before had just been cleared: `nextWave` brings on `from`
+    w.wave = from - 1;
+    w.chains = []; w.swarm = [];
+    w.shopOpen = true;
+  }
 }
 
 /** Add a mount if there is room and scrap. New mounts start as standard guns. */
@@ -1298,8 +1464,33 @@ export const RP_LINEAR = 0.55;
 export const RP_CURVE = 0.26;
 
 export function researchEarned(w) {
-  const reached = Math.max(0, (w.wave || 1) - 1);
-  return Math.floor(RP_LINEAR * reached + RP_CURVE * Math.pow(reached, 1.5));
+  const worth = (n) => Math.floor(RP_LINEAR * n + RP_CURVE * Math.pow(n, 1.5));
+  const cleared = Math.max(0, (w.wave || 1) - 1);
+  return Math.max(0, worth(cleared) - worth((w.startWave || 1) - 1));
+}
+
+/* ---------- field stores: the first thing research can buy ----------
+
+   Points start arriving around wave 3 and there was nothing to spend them on
+   before wave 10. A few scrap in hand at the start of a run is small on purpose:
+   it is the first upgrade, one wave sooner. */
+export const STORES_RP = [2, 4, 6];
+export const STORES_SCRAP = 15;
+
+export const storesLevel = (w) => clamp(Math.floor(w.research?.stores ?? 0), 0, STORES_RP.length);
+
+/** RP for the next level, or null when full. */
+export function storesCost(w) {
+  return STORES_RP[storesLevel(w)] ?? null;
+}
+
+export function researchStores(w) {
+  if (!researchUnlocked(w, 'stores')) return false;
+  const cost = storesCost(w);
+  if (cost === null || w.research.points < cost) return false;
+  w.research.points -= cost;
+  w.research.stores = storesLevel(w) + 1;
+  return true;
 }
 
 /** Branch tiers available without research. Tiers 1-3 of every branch are free
@@ -1371,7 +1562,7 @@ export function newResearch() {
   const marks = {};
   for (const t of GUN_KEYS) marks[t] = 0;      // permanent upgrades per gun type
   return {
-    points: 0, best: 1, converge: 0, depth, marks,
+    points: 0, best: 1, converge: 0, stores: 0, depth, marks,
     guns: { auto: false, rail: false, mortar: false, ion: false },
   };
 }
@@ -1384,6 +1575,7 @@ export function sanitizeResearch(raw) {
   r.points = Math.max(0, Math.floor(Number(raw.points) || 0));
   r.best = Math.max(1, Math.floor(Number(raw.best) || 1));
   r.converge = clamp(Math.floor(Number(raw.converge) || 0), 0, CONV_MAX);
+  r.stores = clamp(Math.floor(Number(raw.stores) || 0), 0, STORES_RP.length);
   for (const b of BRANCHES) {
     r.depth[b] = clamp(Math.floor(Number(raw.depth?.[b]) || 0), 0, MAX_TIER - FREE_TIER);
   }
@@ -2448,6 +2640,10 @@ export function stepChains(w, dt) {
       }
       continue;
     }
+    /* Recoil stops at the top of the board. A chain still further back than
+       that (a second command ship, a split tail) stays where it is: clamping it
+       to the edge would pull it forward onto the craft ahead. */
+    const back = Math.min(ch.s, -40);
     if (ch.recoil > 0) {
       const pay = Math.min(ch.recoil, ch.speed * RECOIL_RATE * dt);
       ch.recoil -= pay;
@@ -2455,7 +2651,7 @@ export function stepChains(w, dt) {
     } else {
       ch.s += ch.speed * dt;
     }
-    ch.s = Math.max(ch.s, -40);
+    ch.s = Math.max(ch.s, back);
     for (const s of ch.segs) {
       s.flash = Math.max(0, s.flash - dt);
       if (s.deflect > 0) s.deflect = Math.max(0, s.deflect - dt);
@@ -2722,6 +2918,11 @@ export function step(w, dt, firing = false) {
     w.waveClear = true; w.clearTimer = 1.1;
     // clearing without losing a life is worth a bonus, scaled by wave
     w.score += 200 + w.wave * 50;
+    const bonus = setPieceBonus(w.wave);
+    if (bonus) {
+      w.scrap += bonus;
+      w.fx.push(`${waveTheme(w.wave).name.toUpperCase()} BROKEN  +${bonus} SCRAP`, w.L.W / 2, w.L.H * 0.4, '#ffd9a8');
+    }
   }
   if (w.waveClear) {
     w.clearTimer -= dt;

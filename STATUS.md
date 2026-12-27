@@ -1,6 +1,6 @@
 # STATUS
 
-Last updated: 2026-12-27 (v64 — Choke Point's new look; next is Flak Battery's special waves)
+Last updated: 2026-12-27 (v65 — Flak Battery's special waves; next is Flak Battery's new look)
 
 ## Read this first
 
@@ -24,6 +24,21 @@ Serve the repo first — the shells use ES modules, so `file://` won't work:
 - **Choke Point** ([games/choke-point/choke-point.html](games/choke-point/choke-point.html)) — playable and complete, and **winnable**: grid tower-defense, four tower classes (node/breaker/coil, plus Sever earned on Medium) that level themselves from combat XP, a persistent per-class armory of six tracks, five circuits and three difficulties all earned by winning, components economy, core integrity, per-tower targeting priority, lossless rotation. Tap or drag to build; tap or drag a built tower to move it.  Verified in a browser (build/economy, wave spawn+clear, kills, leaks→game over, score persistence, transpose rotation + pause, upgrade popup, audio mute), and played on a phone each round — touch build/move and the portrait transpose are the primary path.
 
 **All tests pass** — run them with `node --test games/*/engine.test.js shared/*.test.js` (logic) and `node --test games/*/render-test.mjs games/*/resume-test.mjs shared/*-test.mjs` (shells and cabinets, after `npm install --no-save jsdom canvas`). The counts move every build, so they are in each build's notes rather than here.
+
+## v65 — Flak Battery's special waves (2026-12-27)
+
+Step 3 of the approved overhaul.
+
+- **A set piece every ten waves**: armoured wedge, fast raid, twin command ships, blackout, then round again. Clearing one pays extra scrap.
+- **From wave 29 the column changes** from wave to wave: plated, lattice, shield line, fuel convoy, mixed. Same total health, carried by different craft.
+- **Scout report** at the top of the shop: what is in the next wave, how many of each, and what helps.
+- **Start at any set piece you have beaten**, with the scrap those waves pay. Research is paid only for the waves played.
+- **Waves 3-7 are a little softer**, and **Field stores** opens at wave 5: scrap in hand at the start of every run.
+- Fixed on the way: a column cut by a coupled pair while its tail was still off the board had that tail pulled forward onto the board.
+
+Balance came from a simulated player, compared wave for wave with v64. Open, and only a phone can say: is the raid fair at 20, is the blackout readable in daylight, and does the scout report change what anyone buys?
+
+Still to come from the plan: Flak Battery's new look (step 4), with extra barrels as separate smaller weapons, as in the 3D models. The owner also plans an in-game wiki built from those models; not asked for yet. Called shots are not built.
 
 ## v64 — Choke Point's new look (2026-12-27)
 

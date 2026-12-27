@@ -2256,3 +2256,15 @@ Measured with a simulated player before changing anything: with Breaker in the m
 - **Everything is a cached sprite.** The glowing outlines were expensive enough that a crowd switched to flat squares. A sprite is one blit, so there is nothing to switch and the art no longer changes mid-wave.
 - **Two backing pixels per board unit.** At one, a Surge is 23 pixels wide and its detail smears when a phone stretches it.
 - **Side by side is drawing only.** Enemies still move along one line in the engine, so aim, range and splash are unchanged; the picture is at most a fifth of a cell from the truth.
+
+## 2026-12-27 — Flak Battery's waves differ by who comes, not by more health
+
+From wave 28 every column was the same 78 craft in the same order, so nothing about the next wave could change a purchase.
+
+- **Set pieces bend one rule each** (order, pace, two command ships, sight). They are budgeted at or under an ordinary wave's body health, so the test is the rule and not the number.
+- **Line-ups keep the health and move it.** The body's health is normalised against the ordinary column of that wave, which also means the health curve still has one owner, `hpScale`.
+- **Twin command ships break "a wave is one column" on purpose.** That rule was about general escalation; here the jump is the event.
+- **The blackout is drawn, not simulated.** The engine flies an ordinary column. The last stretch before the breach line always stays lit.
+- **A forward start pays full scrap and no research for the skipped waves.** Three quarters of the scrap was tried in simulation and left a start at 10 far worse off than playing there. Paying research for skipped waves would have made losing at once the best-paid thing in the game.
+- **Repair tenders got no line-up.** They heal a flat amount, which is nothing against deep-wave health, so a column of them would be a name and not a problem. Scaling the healing would be the way in.
+- **Field stores is scrap, not power.** It brings the first upgrade forward a wave and is worth nothing by wave 10, so it cannot distort a long run.

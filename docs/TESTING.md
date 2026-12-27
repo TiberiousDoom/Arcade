@@ -1,24 +1,24 @@
-# Device test checklist — build v64
+# Device test checklist — build v65
 
 For a real phone, via **https://tiberiousdoom.github.io/Arcade/**. These are the
 questions a desk cannot answer — thumb reach, legibility at real size, frame
 rate, and whether the balance numbers are any good. Every item here was
 reviewed only at a desk, through node-canvas or a desktop browser.
 
-Rewritten 2026-10-13 for v49, updated for v64. The v22 checklist it replaces had sat for 27
+Rewritten 2026-10-13 for v49, updated for v65. The v22 checklist it replaces had sat for 27
 builds; the items it asked about have since been answered in feedback rounds,
 superseded by later builds, or carried forward below. When a section is
 settled, record the outcome in STATUS.md and delete the section.
 
 ---
 
-## 0. First: confirm you're on v64
+## 0. First: confirm you're on v65
 
 The service worker serves cache-first, so a phone keeps running an old build
 until the new worker takes over, and every observation below would then be
 about the wrong code.
 
-- [ ] Open any game's menu and check the bottom line reads **Arcade v64**.
+- [ ] Open any game's menu and check the bottom line reads **Arcade v65**.
 - [ ] If it doesn't: fully close the app, reopen, and reload once more. The
       first load installs the new worker, the second reads from it.
 
@@ -29,6 +29,17 @@ about the wrong code.
 - [ ] Airburst, Shield Wall, Hull Breach: does the scenery ever hide a warhead, bomb or ball?
 - [ ] Airburst: do the cities read as cities worth defending?
 - [ ] Cabinets: are locked cards readable, and is the moving art welcome or distracting?
+
+---
+
+## 0c. Flak Battery — the v65 special waves
+
+- [ ] **Wave 10, armoured wedge**: a fair test on a first long run, or a wall?
+- [ ] **Wave 20, fast raid**: is there time to react?
+- [ ] **Wave 40, blackout**: can you see enough, indoors and in daylight?
+- [ ] **Scout report**: do you read it, and does it ever change what you buy?
+- [ ] **Starting at 10 or later**: is the scrap enough to build something that survives?
+- [ ] **Waves 3-7**: easier, but still tense?
 
 ---
 
