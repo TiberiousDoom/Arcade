@@ -205,6 +205,7 @@ export function extrude(ctx, path, col, {
 export function extrudeDisc(ctx, x, y, r, col, opts = {}) {
   const depth = opts.depth ?? 7;
   extrude(ctx, (c, dx, dy) => c.arc(x + dx, y + dy, r, 0, Math.PI * 2), col, opts);
+  shadeSphere(ctx, x, y, r, col, { strength: .4 });
   // a short highlight on the lit side. Small, but it is the single cue that
   // makes a flat disc read as a domed one.
   glowStroke(ctx, c => c.arc(x, y, r * 0.62, Math.PI * 1.15, Math.PI * 1.75),
@@ -245,6 +246,23 @@ export function cube(ctx, x, y, size, col, {
   ctx.restore();
   glowStroke(ctx, c2 => face(c2, dx, dy), col, 1, [[4, 0.05], [2, 0.10]]);
 
+  /* The sides, lit faintly in the cube's own colour. All four are filled and
+     the front face covers whatever of them is hidden, which holds at any
+     rotation without working out which two show. Painted normally: it is
+     volume, not light. */
+  ctx.save();
+  ctx.fillStyle = col;
+  for (let i = 0; i < 4; i++) {
+    const a = F[i], b = F[(i + 1) % 4];
+    ctx.globalAlpha *= i === 1 ? .5 : .34;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+    ctx.lineTo(b.x + dx, b.y + dy); ctx.lineTo(a.x + dx, a.y + dy);
+    ctx.closePath(); ctx.fill();
+    ctx.globalAlpha /= i === 1 ? .5 : .34;
+  }
+  ctx.restore();
+
   // the joining edges are what say "solid", not "two squares"
   glowStroke(ctx, c2 => {
     for (const p of F) { c2.moveTo(p.x, p.y); c2.lineTo(p.x + dx, p.y + dy); }
@@ -253,8 +271,35 @@ export function cube(ctx, x, y, size, col, {
   ctx.save();
   ctx.fillStyle = body;
   ctx.beginPath(); face(ctx, 0, 0); ctx.fill();
+  // a tint over the dark body, stronger on the upper half: light from above
+  ctx.fillStyle = col;
+  const alpha = ctx.globalAlpha;
+  ctx.globalAlpha = alpha * .16;
+  ctx.beginPath(); face(ctx, 0, 0); ctx.fill();
+  ctx.globalAlpha = alpha * .18;
+  ctx.beginPath();
+  ctx.moveTo(F[0].x, F[0].y); ctx.lineTo(F[1].x, F[1].y);
+  ctx.lineTo((F[1].x + F[2].x) / 2, (F[1].y + F[2].y) / 2);
+  ctx.lineTo((F[0].x + F[3].x) / 2, (F[0].y + F[3].y) / 2);
+  ctx.closePath(); ctx.fill();
   ctx.restore();
   glowStroke(ctx, c2 => face(c2, 0, 0), col, width);
+}
+
+/** The defenders' volume: a soft light from the upper left, fading out before
+ *  the rim. `dome` shades the top half only. Painted normally over an opaque
+ *  body, so it reads as a lit surface rather than as more glow. */
+export function shadeSphere(ctx, x, y, r, col, { dome = false, strength = .6 } = {}) {
+  ctx.save();
+  const g = ctx.createRadialGradient(x - r * .35, y - r * .45, r * .05, x, y, r);
+  g.addColorStop(0, col);
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.globalAlpha *= strength;
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, r, dome ? Math.PI : 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }
 
 /** Convenience: an extruded axis-aligned rectangle. */

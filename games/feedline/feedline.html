@@ -214,7 +214,7 @@ let inputMode = readInputMode();
 // side gutters (wherever the board cannot fill the width) still steers.
 const surface = $('stage');
 surface.addEventListener('pointerdown', e => {
-  if (e.target.closest('button')) return;      // let ? and Begin work
+  if (e.target.closest('button, #menuPanel')) return;   // buttons and the menu work normally
   e.preventDefault();
   try { surface.setPointerCapture(e.pointerId); } catch {}
   swipe = { x: e.clientX, y: e.clientY };
@@ -584,6 +584,13 @@ function drawWire() {
   for (let i = pts.length - 1; i >= 1; i--) {
     const q = pts[i];
     const face = (c) => c.rect(q.x - bh, q.y - bh, sz, sz);
+    // the right and lower sides, so each link is a block rather than a tile
+    const d = sz * .24, x1 = q.x + bh, y1 = q.y + bh;
+    ctx.fillStyle = '#1f5d4c';
+    ctx.beginPath();
+    ctx.moveTo(x1, q.y - bh); ctx.lineTo(x1 + d, q.y - bh + d); ctx.lineTo(x1 + d, y1 + d);
+    ctx.lineTo(q.x - bh + d, y1 + d); ctx.lineTo(q.x - bh, y1); ctx.lineTo(x1, y1);
+    ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#12332b';
     ctx.beginPath(); face(ctx); ctx.fill();
     glowStroke(ctx, face, '#3fae8f', 1.6, GLOW_PASSES_CHEAP);

@@ -104,3 +104,12 @@ test('a player from before v53 is credited with the levels they already cleared'
     'reaching level 9 means eight were cleared');
   assert.deepEqual(g.errors, []);
 });
+
+test('a press inside the menu is left to the menu', async () => {
+  const g = await bootAndStart(SHELL);
+  const doc = g.window.document;
+  doc.getElementById('menuBtn').click();
+  const press = new g.window.MouseEvent('pointerdown', { bubbles: true, cancelable: true });
+  doc.getElementById('prefShake').dispatchEvent(press);
+  assert.equal(press.defaultPrevented, false);
+});

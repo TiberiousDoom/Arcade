@@ -56,6 +56,7 @@
 import * as E from './engine.js';
 import { makeFit } from '../../shared/fit.js';
 import { makeFx } from '../../shared/fx.js';
+import { makeBackdrop, seeded, fadeSides } from '../../shared/backdrop.js';
 import { glowStroke, glowDot, inkDot, cube, GLOW_PASSES_CHEAP, DOT_PASSES_CHEAP } from '../../shared/glow.js';
 import { best, submit } from '../../shared/scores.js';
 import { saveRun, loadRun, clearRun } from '../../shared/resume.js';
@@ -141,7 +142,9 @@ function deflect(x) {
 }
 const surface = $('stage');
 surface.addEventListener('pointerdown', e => {
-  if (e.target.closest('button')) return;   // the menu and banner buttons work normally
+  // buttons and the menu panel work normally: preventing the press there kills
+  // its checkboxes and dropdown with a mouse
+  if (e.target.closest('button, #menuPanel')) return;
   e.preventDefault();
   if (pause.paused) return;
   const p = boardPoint(e);
@@ -210,11 +213,14 @@ function hideBanner() { $('banner').classList.add('hide'); }
 let started = false;
 
 $('go').addEventListener('click', () => {
-  if (world.over) E.resetGame(world);
-  else if (world.waveClear) E.nextWave(world);
+  // a resumed run is mid-wave and does not warp in again
+  let newWave = !started && world.formation.alive.every(Boolean);
+  if (world.over) { E.resetGame(world); newWave = true; }
+  else if (world.waveClear) { E.nextWave(world); newWave = true; }
   world.running = true;
   started = true;
   gfx.clear();
+  if (newWave) gfx.arrive();
   hideBanner();
   sync();
 });
@@ -290,7 +296,8 @@ function sync() {
    Everything from here to the end marker is the game's drawing, and the art
    bench builds itself from exactly this text — so it depends only on: ctx, W,
    H, L, world, input, gfx, prefs, reduce, E, TAU and the glow.js primitives. Keep it
-   that way, or the bench stops building. */
+   that way, or the bench stops building.
+   Scenery uses shared/backdrop.js, which the bench lifts too. */
 const COL = {
   inv: ['#e0503c', '#e07a3c', '#c95a8a'],   // top, middle, bottom ranks: the invaders' reds
   saucer: '#ff9a6a',
@@ -421,11 +428,45 @@ function drawGun() {
   glowDot(ctx, g.x, y - 1, 8, COL.gun, a, DOT_PASSES_CHEAP);
 }
 
+/* Stars, and the edge of the world being defended: a planet's limb rising
+   behind the bunkers with a thin band of air along it. */
+const backdrop = makeBackdrop(ctx, W, H);
+function paintSpace(g) {
+  const rnd = seeded(11);
+  for (let i = 0; i < 150; i++) {
+    g.fillStyle = `rgba(200,225,240,${.1 + rnd() * .4})`;
+    const s = rnd() < .08 ? 2.4 : 1.4;
+    g.fillRect(rnd() * W, rnd() * 760, s, s);
+  }
+  const cx = W / 2, cy = 1560, r = 920;
+  const air = g.createRadialGradient(cx, cy, r - 6, cx, cy, r + 70);
+  air.addColorStop(0, 'rgba(90,180,210,.38)');
+  air.addColorStop(1, 'rgba(90,180,210,0)');
+  g.fillStyle = air;
+  g.beginPath(); g.arc(cx, cy, r + 70, 0, TAU); g.fill();
+  const land = g.createLinearGradient(0, cy - r, 0, L.GROUND_Y);
+  land.addColorStop(0, '#163a3c');
+  land.addColorStop(1, '#0c1d22');
+  g.fillStyle = land;
+  g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.fill();
+  g.save(); g.clip();
+  for (let i = 0; i < 34; i++) {                  // continents, barely there
+    g.fillStyle = 'rgba(80,150,110,.10)';
+    g.beginPath();
+    g.ellipse(rnd() * W, cy - r + 20 + rnd() * 270, 18 + rnd() * 70, 6 + rnd() * 20, rnd() - .5, 0, TAU);
+    g.fill();
+  }
+  g.restore();
+  fadeSides(g, W, H);
+}
+
 function draw() {
   ctx.clearRect(0, 0, W, H);
   const shake = reduce ? 0 : prefs.shake * gfx.flash * 6;
   ctx.save();
   if (shake) ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
+
+  backdrop('space', paintSpace);
 
   // the ground, and the thumb band under it where the controls sit
   ctx.fillStyle = 'rgba(14,30,35,.9)';
@@ -443,7 +484,13 @@ function draw() {
   for (let r = 0; r < E.ROWS; r++) for (let c = 0; c < E.COLS; c++) {
     if (!f.alive[r * E.COLS + c]) continue;
     const p = E.invPos(world, c, r);
-    drawInvader(p.x, p.y, E.rowKind(r), f.pose);
+    // a new wave warps in from above, bottom rank first, each on a beam
+    const k = gfx.arrived((E.ROWS - 1 - r) * E.COLS + c, E.ROWS * E.COLS);
+    if (k <= 0) continue;
+    const y = p.y - (1 - k) * (1 - k) * 90;
+    if (k < 1) glowStroke(ctx, g => { g.moveTo(p.x, y - 70 * (1 - k) - 10); g.lineTo(p.x, y); },
+      COL.inv[E.rowKind(r)], 3, GLOW_PASSES_CHEAP, 1 - k);
+    drawInvader(p.x, y, E.rowKind(r), f.pose);
   }
   if (world.saucer) drawSaucer(world.saucer.x);
 

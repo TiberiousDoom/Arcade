@@ -3723,3 +3723,12 @@ test('the world model holds a list of chains, ready for splitters', () => {
   E.step(w, 1 / 60);
   assert.equal(w.chains.length, 2, 'both chains simulate independently');
 });
+
+test('a run restored into the shop is not paid for the cleared wave again', () => {
+  const w = E.createWorld();
+  Object.assign(w, { wave: 5, score: 1000, shopOpen: true, chains: [], running: true });
+  for (let i = 0; i < 120; i++) E.step(w, 1 / 60);
+  assert.equal(w.score, 1000);
+  assert.equal(w.running, false);
+  assert.equal(w.shopOpen, true);
+});

@@ -103,7 +103,8 @@
 import * as E from './engine.js';
 import { makeFit } from '../../shared/fit.js';
 import { makeFx } from '../../shared/fx.js';
-import { glowStroke, glowDot, extrudeRect, GLOW_PASSES_CHEAP } from '../../shared/glow.js';
+import { makeBackdrop, seeded } from '../../shared/backdrop.js';
+import { glowStroke, shadeSphere, glowDot, extrudeRect, GLOW_PASSES_CHEAP } from '../../shared/glow.js';
 import { best, submit } from '../../shared/scores.js';
 import { saveRun, loadRun, clearRun } from '../../shared/resume.js';
 import { makeAudio } from '../../shared/audio.js';
@@ -206,7 +207,7 @@ function onMove(e) {
 const surface = $('stage');
 surface.addEventListener('pointerdown', e => {
   // let the ? button and the banner buttons work normally
-  if (e.target.closest('button')) return;
+  if (e.target.closest('button, #menuPanel')) return;
   // capture can legitimately fail (pointer already gone); steering still works
   try { surface.setPointerCapture(e.pointerId); } catch {}
   onDown(e);
@@ -265,9 +266,11 @@ let started = false;
 $('go').addEventListener('click', () => {
   if (world.over) E.resetGame(world);
   else if (world.levelClear) { E.nextLevel(world); recordLevel(GAME_ID, world.level); }
+  const fresh = world.held && world.bricks.every(b => b.alive);
   world.running = true;
   started = true;
   gfx.clear();               // don't let a death flash bleed into the next run
+  if (fresh) gfx.arrive();
   hideBanner();
 });
 
@@ -362,6 +365,10 @@ function startAtLevel(n) {
   world.running = true;
   started = true;
   gfx.clear();
+  gfx.arrive();
+  dropResumeOffer();           // this run replaces the saved one
+  $('shop').classList.remove('on');
+  pause.resume();              // the menu that opened the level grid
   closeLevelSelect();
   hideBanner();
   sync();
@@ -418,13 +425,48 @@ $('shopGo').addEventListener('click', () => {
   $('shop').classList.remove('on');
   E.nextLevel(world);
   recordLevel(GAME_ID, world.level);
+  gfx.arrive();
   sync();
 });
 
 /* ---------- draw ---------- */
+/* The ship being broken into: riveted plating with seams, and a hot glow
+   behind the brick field where the hull is thinnest. */
+const backdrop = makeBackdrop(ctx, W, H);
+function paintHull(g) {
+  const L = world.L, rnd = seeded(23);
+  g.beginPath(); g.rect(L.WALL, L.WALL, W - 2 * L.WALL, L.FLOOR - L.WALL); g.clip();
+  for (let y = L.WALL, row = 0; y < L.FLOOR; row++) {
+    const ph = 70 + rnd() * 70;
+    for (let x = L.WALL - rnd() * 120; x < W;) {
+      const pw = 110 + rnd() * 130;
+      const v = Math.floor(rnd() * 10);
+      g.fillStyle = `rgb(${18 + v},${32 + v},${40 + v})`;
+      g.fillRect(x, y, pw, ph);
+      g.fillStyle = 'rgba(150,190,200,.10)';        // lit top edge
+      g.fillRect(x + 2, y + 2, pw - 4, 1.5);
+      g.fillStyle = 'rgba(0,0,0,.45)';              // seam
+      g.fillRect(x, y + ph - 2, pw, 2);
+      g.fillRect(x + pw - 2, y, 2, ph);
+      g.fillStyle = 'rgba(150,190,200,.18)';        // rivets
+      for (const [rx, ry] of [[9, 9], [pw - 11, 9], [9, ph - 11], [pw - 11, ph - 11]]) {
+        g.fillRect(x + rx, y + ry, 2.5, 2.5);
+      }
+      x += pw;
+    }
+    y += ph;
+  }
+  const heat = g.createRadialGradient(W / 2, 150, 20, W / 2, 150, 420);
+  heat.addColorStop(0, 'rgba(224,110,60,.20)');
+  heat.addColorStop(1, 'rgba(224,110,60,0)');
+  g.fillStyle = heat;
+  g.fillRect(0, 0, W, 600);
+}
+
 function draw() {
   const L = world.L;
   ctx.clearRect(0, 0, W, H);
+  backdrop('hull', paintHull);
 
   /* No phosphor fade here, for the same reason as Choke Point: most of this
      board is static plating, and anything static accumulates under a fade until
@@ -457,8 +499,14 @@ function draw() {
      Deliberately NOT `extrudeRect`: at this size, with a full field of them
      tiled edge to edge, the offset back faces overlap their neighbors and the
      grid turns to mush. Extrusion needs space around an object to read. */
-  for (const b of world.bricks) {
+  for (let i = 0; i < world.bricks.length; i++) {
+    const b = world.bricks[i];
     if (!b.alive) continue;
+    // a new level's plates drop into place, top rows first
+    const k = gfx.arrived(i, world.bricks.length);
+    if (k <= 0) continue;
+    ctx.save();
+    if (k < 1) ctx.translate(0, -(1 - k) * (1 - k) * 60);
     const col = brickFace(b);
     // quantized into bands, not a smooth fade — a hit should look like a
     // light switching off in stages, not like the rim slowly dimming
@@ -468,11 +516,23 @@ function draw() {
 
     ctx.fillStyle = 'rgba(10,22,27,.96)';
     ctx.beginPath(); face(ctx); ctx.fill();
+    // a bevelled plate: tinted body, lit top, shaded foot; damage dims it all
+    ctx.save();
+    ctx.globalAlpha = .26 * lit;
+    ctx.fillStyle = col;
+    ctx.fillRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2);
+    ctx.globalAlpha = .55 * lit;
+    ctx.fillRect(b.x + 3, b.y + 3, b.w - 6, 3);
+    ctx.globalAlpha = .5;
+    ctx.fillStyle = '#000';
+    ctx.fillRect(b.x + 1, b.y + b.h - 6, b.w - 2, 5);
+    ctx.restore();
 
     if (b.flash > 0) {
       glowStroke(ctx, face, '#ffffff', 2, GLOW_PASSES_CHEAP, Math.min(1, b.flash * 6));
     }
     glowStroke(ctx, face, col, 1.6, GLOW_PASSES_CHEAP, lit);
+    ctx.restore();
   }
 
   // falling powerup capsules, drawn under the paddle layer so a catch reads as
@@ -525,7 +585,8 @@ function pushTrail() {
 
 function ball(x, y, r) {
   glowDot(ctx, x, y, r, '#e6e9e2');
-  glowDot(ctx, x, y, r * .45, '#ffffff');
+  glowDot(ctx, x - r * .25, y - r * .3, r * .4, '#ffffff');
+  shadeSphere(ctx, x + r * .2, y + r * .25, r * .8, '#3a5a70', { strength: .5 });
 }
 
 /* A capsule: a rounded pill in the powerup's color with a one-letter glyph.
@@ -579,6 +640,14 @@ function drawEffects() {
    because GAME_ID is a const declared above the loop, not hoisted. */
 
 let resumeOffered = false;
+let freshBtn = null;           // "New run", beside Continue while a save is offered
+
+/* Any other way of starting a run has to withdraw the offer, or the next "Play
+   again" would restore the old save over a finished run. */
+function dropResumeOffer() {
+  resumeOffered = false;
+  freshBtn?.remove();
+}
 
 /* Guarded on `started` rather than on `world.running`, because the states most
    worth saving are exactly the ones where the game is paused behind a banner —
@@ -611,7 +680,7 @@ addEventListener('pagehide', saveNow);
   resumeOffered = true;
   showBanner('Resume run?', `You left off at <b style="color:var(--brass)">${stored.label}</b>.`, 'Continue');
 
-  const fresh = document.createElement('button');
+  const fresh = freshBtn = document.createElement('button');
   fresh.type = 'button';
   fresh.textContent = 'New run';
   fresh.style.cssText = 'margin-left:8px;background:#1b3038;color:var(--bone)';
@@ -624,7 +693,7 @@ addEventListener('pagehide', saveNow);
   $('go').after(fresh);
 
   // capture, so this runs before the main handler decides to reset or advance
-  $('go').addEventListener('click', function once() {
+  $('go').addEventListener('click', function once(e) {
     $('go').removeEventListener('click', once, { capture: true });
     if (!resumeOffered) return;
     resumeOffered = false;
@@ -632,6 +701,13 @@ addEventListener('pagehide', saveNow);
     if (!E.hydrate(world, stored.snap)) E.resetGame(world);
     clearRun(GAME_ID);
     sync();
+    // saved between levels: back to the shop, not straight past it
+    if (world.levelClear) {
+      e.stopImmediatePropagation();
+      started = true;
+      hideBanner();
+      openShop();
+    }
   }, { capture: true });
 })();
 

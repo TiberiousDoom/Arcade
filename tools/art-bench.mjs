@@ -47,6 +47,7 @@ if (start < 0 || end < 0) throw new Error(`could not find the art markers in gam
 
 const glow = scoped(read('shared/glow.js'));
 const fx = scoped(read('shared/fx.js'));
+const backdrop = scoped(read('shared/backdrop.js'));
 const engine = scoped(read(`games/${game}/engine.js`));
 const build = /BUILD = '([^']+)'/.exec(read('shared/version.js'))[1];
 
@@ -54,6 +55,7 @@ const libs = [
   `/* Lifted verbatim from the repo at build time — see tools/art-bench.mjs. */`,
   `const { ${glow.names.join(', ')} } = ${glow.code};`,
   `const { ${fx.names.join(', ')} } = ${fx.code};`,
+  `const { ${backdrop.names.join(', ')} } = ${backdrop.code};`,
   `const E = ${engine.code};`,
 ].join('\n\n');
 

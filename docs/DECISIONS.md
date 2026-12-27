@@ -2208,3 +2208,11 @@ Round 20 heard only Airburst's city-lost impact; the launch, burst and catch wer
 - **The stick is analogue and capped at `GUN_SPEED`**, the keyboard's speed and the speed the test player was tuned at. So the difficulty numbers measured for v56 now describe the real control, where before they described one the game did not have (v56 jumped the gun to the finger instantly).
 - **Fire keeps firing while held.** With firing on its own thumb, holding it is a choice the player makes, not a side effect of moving. Whether players would rather tap per shot is on the phone checklist.
 - **No left-handed swap yet.** Add one to the menu if the stick's side turns out wrong for someone; the controls' geometry is two objects in the art section.
+
+## 2026-12-27 — Scenery is painted once, and Choke Point is ground
+
+- **Choke Point is a battlefield, not a circuit board** (the owner's call). The dark etched channel with lit blue edges became a dirt road on broken earth. "Circuit" is still the player-facing word for a board; renaming it was not asked for.
+- **Backdrops are painted once into an offscreen canvas** (`shared/backdrop.js`), so detail costs one blit a frame. Painters use a seeded source, never `Math.random`: where there is no second canvas they run every frame.
+- **No squares in the scenery.** A square means an invader, so rocks and rubble are ragged polygons.
+- **Warp-in is drawing only.** `fx.arrived()` offsets what the shell draws; engine positions are final from the first frame, so no rule or replay changes.
+- **Flak Battery uses `fx.js` for shockwaves only.** Its particles stay on the world, as before.
