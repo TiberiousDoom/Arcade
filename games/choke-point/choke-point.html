@@ -406,8 +406,9 @@
 import * as E from './engine.js';
 import { makeFit } from '../../shared/fit.js';
 import { makeFx } from '../../shared/fx.js';
-import { glowStroke, glowDot, inkDot, extrudeDisc, cube, dim, GLOW_PASSES_CHEAP } from '../../shared/glow.js';
-import { makeBackdrop, seeded } from '../../shared/backdrop.js';
+import { glowStroke, glowDot, GLOW_PASSES_CHEAP } from '../../shared/glow.js';
+import { makeBackdrop } from '../../shared/backdrop.js';
+import * as Art from './art.js';
 import { best, submit } from '../../shared/scores.js';
 import { recordProgress, progress as cabinetBest } from '../../shared/unlocks.js';
 import { saveRun, loadRun, clearRun } from '../../shared/resume.js';
@@ -676,41 +677,29 @@ function setPanelMax() {
 }
 addEventListener('resize', () => { if (document.body.classList.contains('panelOpen')) setPanelMax(); });
 
-/* Enemy screen positions for the current frame, and whether the board is busy
-   enough to need the cheap draw. Both are frame state, rebuilt in `draw`. */
+/* Enemy screen positions for the current frame, rebuilt in `draw`. */
 const epos = [];
-/** Past this many enemies the board draws flat. Chosen from measurement: a full
- *  cube costs eight glow passes, and a few hundred of them put a frame far past
- *  its budget on their own.
- *
- *  Two thresholds, not one, and a fade between them — reported at v42 as "the
- *  cubes turn into plain squares mid-wave and then turn back". They did: this
- *  was a hard switch on a single count, so a wave hovering around the limit
- *  flipped the entire board's art between two looks, once per enemy killed.
- *  Hysteresis kills the oscillation and `crowdMix` makes the remaining change
- *  a dim rather than a snap, which is the difference between a cheap draw and
- *  a bug. The budget is unchanged: at rest the board is still either all cubes
- *  or all flat, and only the ~0.3s crossing pays for both. */
+/* Past this many enemies the per-enemy *extras* (a healer's reach, the mending
+   outline) fade away: on a board that full they are noise, and they are the
+   only part still drawn live. The machines themselves are sprites, so a
+   crowded board keeps its full art and there is no flat mode to switch to.
+   Two thresholds and a fade, or it flickers around a single one. */
 const CROWD_ON = 90;
 const CROWD_OFF = 70;
 const CROWD_FADE = 3.2;                    // mix units per second, so ~0.31s
 let crowded = false;
-let crowdMix = 0;                          // 0 = full cubes, 1 = flat
-
-/* A `dim` cache. `dim` parses its colour string every call and the enemy draw
-   asks for three per enemy per frame; the inputs are a handful of type colours
-   against a quantised brightness, so almost every call is a repeat. */
-const dimCache = new Map();
-function dimq(col, lit) {
-  const q = Math.round(lit * 12) / 12;          // 12 buckets is finer than the eye
-  const key = col + '|' + q;
-  let v = dimCache.get(key);
-  if (v === undefined) { v = dim(col, q); dimCache.set(key, v); }
-  return v;
-}
+let crowdMix = 0;                          // 0 = all the extras, 1 = none
 
 /* short-lived hit beams, drawn by the shell. Purely cosmetic. */
 const beams = [];
+
+/** The end of a tower's gun when it is pointed at `p`, so a beam leaves the
+ *  barrel rather than the middle of the ball. Never past the target. */
+function muzzle(x, y, p, type) {
+  const dx = p.x - x, dy = p.y - y, d = Math.hypot(dx, dy) || 1;
+  const k = Math.min(Art.GUN_REACH[type] * Art.TOWER_BALL[type] * C(), d * .6) / d;
+  return { x: x + dx * k, y: y + dy * k };
+}
 
 const fx = {
   kill(x, y, type) { gfx.burst(x, y, E.ENEMY_TYPES[type].col, 12); audio.hit(); },
@@ -719,13 +708,14 @@ const fx = {
      `launch`/`impact` instead. */
   shot(x, y, target, type) {
     if (!reduce) {
-      const p = E.enemyPos(world, target);
+      const p = lanePos(target);
       /* `type` rides along so each class can discharge in its own way. A
          hitscan zap gives no travel time to read, so the *shape* of the flash
          is the only chance to say which tower fired — and with three classes on
          one board, that is worth spending a few strokes on. */
       const life = type === 'coil' ? .11 : .08;
-      beams.push({ x1: x, y1: y, x2: p.x, y2: p.y, col: E.TOWER_TYPES[type].col, type, life, max: life });
+      const m = muzzle(x, y, p, type);
+      beams.push({ x1: m.x, y1: m.y, x2: p.x, y2: p.y, col: E.TOWER_TYPES[type].col, type, life, max: life });
     }
     audio.fire();
   },
@@ -744,7 +734,7 @@ const fx = {
      second to understand what just happened. */
   chain(x, y, target, type) {
     if (!reduce) {
-      const p = E.enemyPos(world, target);
+      const p = lanePos(target);
       beams.push({ x1: x, y1: y, x2: p.x, y2: p.y, type: 'fork',
                    col: E.TOWER_TYPES[type].col, life: .16, max: .16 });
     }
@@ -777,7 +767,12 @@ const world = E.createWorld({
 
 const W = world.L.W, H = world.L.H;
 const board = { w: W, h: H };
-cv.width = W; cv.height = H;
+/* Two backing pixels per board unit. The machines carry detail a 1x board
+   smears: on a phone the board is stretched to about twice this width. All
+   drawing stays in board units; only the transform knows. */
+const SS = 2;
+cv.width = W * SS; cv.height = H * SS;
+ctx.setTransform(SS, 0, 0, SS, 0, 0);
 document.documentElement.style.setProperty('--board-max', W + 'px');
 
 /* ---------- tower palette ---------- */
@@ -1824,6 +1819,7 @@ function syncPopup() {
 }
 
 /* ---------- draw ---------- */
+/* ---------- art (lifted verbatim by tools/art-bench.mjs) ---------- */
 const C = () => world.L.CELL;
 
 /* Choke Point gets the glow and the extrusion but NOT the phosphor trails
@@ -1835,8 +1831,9 @@ const C = () => world.L.CELL;
    for. */
 function draw() {
   ctx.clearRect(0, 0, W, H);
-  backdrop(world.routeIndex, paintGround);
-  drawCore();
+  backdrop(world.routeIndex, g =>
+    Art.paintField(g, W, H, C(), world.path, world.routeIndex));
+  drawEnds();
   // where a pending move may land, drawn under the towers so the marks read as
   // being on the board rather than floating over it
   if (moveIndex >= 0) drawMoveTargets();
@@ -1848,22 +1845,20 @@ function draw() {
      engine's own targeting. With twenty-odd towers and a thousand enemies on
      the board that is the difference between a frame and a stutter. */
   epos.length = 0;
-  for (const e of world.enemies) epos.push(E.enemyPos(world, e));
-  /* Crowd mode. A cube is eight glow passes and two fills; a board holding
-     hundreds of them cannot pay that and still be a game. Past the limit the
-     enemies drop to a flat body and a single outline, which keeps the two
-     things that carry meaning — the type's colour, and health as brightness —
-     and drops the depth that only reads when there is room to see it. */
+  for (const e of world.enemies) epos.push(lanePos(e));
   crowded = world.enemies.length > (crowded ? CROWD_OFF : CROWD_ON);
-  for (let i = 0; i < world.towers.length; i++) drawTower(world.towers[i]);
-  // where they come in: a breach that opens while a column is arriving
-  if (world.enemies.some(e => e.dist < 70)) {
-    const a = world.path[0], beat = reduce ? .7 : .55 + .35 * Math.abs(Math.sin(performance.now() / 130));
-    for (const r of [.34, .52]) {
-      glowStroke(ctx, c => c.arc(a.x, a.y, C() * r, 0, TAU), '#e0503c', 2, GLOW_PASSES_CHEAP, beat);
-    }
+  // whoever is passing under the bridge, then the bridge, then everyone else
+  const X = crossing();
+  const under = (e) => X && Math.abs(e.dist - X.under) < C() * .72;
+  if (X) {
+    for (let i = 0; i < world.enemies.length; i++) if (under(world.enemies[i])) drawEnemy(world.enemies[i], epos[i]);
+    ctx.save(); ctx.translate(X.x, X.y); if (!X.overFlat) ctx.rotate(Math.PI / 2);
+    blit('bridge', C() * .7, 0, 0, g => Art.drawBridge(g, C()));
+    ctx.restore();
   }
-  for (let i = 0; i < world.enemies.length; i++) drawEnemy(world.enemies[i], epos[i]);
+  for (let i = 0; i < world.enemies.length; i++) if (!under(world.enemies[i])) drawEnemy(world.enemies[i], epos[i]);
+  // above the column: a long gun reaches over the road it covers
+  for (let i = 0; i < world.towers.length; i++) drawTower(world.towers[i]);
   drawSlugs();
   drawBeams();
   gfx.draw(ctx);
@@ -1914,116 +1909,59 @@ function drawTowerRange(t) {
   ctx.setLineDash([]);
 }
 
-/* The battlefield: broken earth, shell craters, cracks and loose rock, with
-   the road they advance along churned into it. This is a ground war, so
-   nothing here is a trace or a circuit. Painted once per circuit into the
-   backdrop, road and build grid included.
+/* The battlefield. Ground, scenery, road and build grid are one painting per
+   circuit, and all five live in art.js. This is a ground war, so nothing here
+   is a trace or a circuit. */
+const backdrop = makeBackdrop(ctx, W, H, SS);
 
-   Low contrast on purpose, and no squares in the rubble: a square means an
-   invader everywhere in this game. */
-const backdrop = makeBackdrop(ctx, W, H);
-
-function paintGround(g) {
-  const rnd = seeded(101 + world.routeIndex * 17), cell = C();
-  g.fillStyle = '#1e1811';
-  g.fillRect(0, 0, W, H);
-  const blob = (x, y, r, fill) => {
-    // an irregular patch: a polygon with a ragged radius
-    g.fillStyle = fill;
-    g.beginPath();
-    for (let i = 0; i < 9; i++) {
-      const a = i / 9 * TAU, k = r * (.6 + rnd() * .6);
-      g[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * k, y + Math.sin(a) * k * .75);
-    }
-    g.closePath(); g.fill();
-  };
-  for (let i = 0; i < 60; i++) {
-    blob(rnd() * W, rnd() * H, 24 + rnd() * 80,
-      ['rgba(66,50,30,.22)', 'rgba(12,9,6,.28)', 'rgba(56,58,34,.16)'][i % 3]);
-  }
-  for (let i = 0; i < 2600; i++) {                        // grit
-    g.fillStyle = rnd() < .5 ? 'rgba(150,122,86,.20)' : 'rgba(0,0,0,.30)';
-    const d = 1 + rnd() * 1.8;
-    g.fillRect(rnd() * W, rnd() * H, d, d);
-  }
-  g.lineWidth = 1.2; g.strokeStyle = 'rgba(0,0,0,.45)';   // cracks
-  for (let i = 0; i < 16; i++) {
-    let x = rnd() * W, y = rnd() * H, a = rnd() * TAU;
-    g.beginPath(); g.moveTo(x, y);
-    for (let k = 0; k < 5; k++) {
-      a += (rnd() - .5) * 1.4;
-      x += Math.cos(a) * 14; y += Math.sin(a) * 14;
-      g.lineTo(x, y);
-    }
-    g.stroke();
-  }
-  for (let i = 0; i < 13; i++) {                          // craters
-    const x = rnd() * W, y = rnd() * H, r = 9 + rnd() * 22;
-    g.fillStyle = 'rgba(8,6,4,.62)';
-    g.beginPath(); g.ellipse(x, y, r, r * .66, 0, 0, TAU); g.fill();
-    g.lineWidth = 2.5;
-    g.strokeStyle = 'rgba(146,114,74,.38)';                // the lit far lip
-    g.beginPath(); g.ellipse(x, y, r, r * .66, 0, .15, Math.PI - .15); g.stroke();
-    g.strokeStyle = 'rgba(0,0,0,.45)';
-    g.beginPath(); g.ellipse(x, y, r, r * .66, 0, Math.PI + .15, TAU - .15); g.stroke();
-    for (let k = 0; k < 6; k++) {                          // thrown earth
-      const a = rnd() * TAU, d = r * (1.2 + rnd() * .8);
-      blob(x + Math.cos(a) * d, y + Math.sin(a) * d * .66, 2 + rnd() * 3, 'rgba(120,94,62,.45)');
-    }
-  }
-  for (let i = 0; i < 46; i++) {                          // rocks
-    const x = rnd() * W, y = rnd() * H, r = 2.5 + rnd() * 6;
-    blob(x + 2, y + 3, r, 'rgba(0,0,0,.45)');
-    blob(x, y, r, 'rgba(98,84,66,.85)');
-  }
-  // the build grid, faint: needed for placing, not part of the landscape
-  g.strokeStyle = 'rgba(190,160,115,.09)'; g.lineWidth = 1;
-  g.beginPath();
-  for (let c = 1; c < world.L.COLS; c++) { g.moveTo(c * cell + .5, 0); g.lineTo(c * cell + .5, H); }
-  for (let r = 1; r < world.L.ROWS; r++) { g.moveTo(0, r * cell + .5); g.lineTo(W, r * cell + .5); }
-  g.stroke();
-  paintRoad(g);
-  g.strokeStyle = 'rgba(146,114,74,.45)'; g.lineWidth = 2;
-  g.strokeRect(1, 1, W - 2, H - 2);
+/** The crossing on this circuit's road, worked out once per circuit. */
+let crossKey = null, crossAt = null;
+function crossing() {
+  if (crossKey !== world.path) { crossKey = world.path; crossAt = Art.findCrossing(world.path); }
+  return crossAt;
 }
 
-/* The road: a raised bank of spoil, the churned bed, and two ruts where
-   column after column has passed. Painted normally, so it sits under
-   everything and never competes with the towers and enemies. */
-function paintRoad(g) {
-  const p = world.path, cell = C();
-  const stroke = (width, col, dash = []) => {
-    g.lineWidth = width; g.strokeStyle = col; g.setLineDash(dash);
-    g.beginPath();
-    g.moveTo(p[0].x, p[0].y);
-    for (let i = 1; i < p.length; i++) g.lineTo(p[i].x, p[i].y);
-    g.stroke();
-  };
-  g.save();
-  g.lineJoin = 'round'; g.lineCap = 'round';
-  stroke(cell * .86, 'rgba(10,7,4,.55)');
-  stroke(cell * .76, '#65492e');              // bank
-  stroke(cell * .64, '#2e2115');              // bed
-  stroke(cell * .40, '#160e08');              // the two ruts…
-  stroke(cell * .24, '#2e2115');              // …and the crown between them
-  stroke(cell * .38, 'rgba(120,92,60,.28)', [3, 13]);   // tread marks
-  stroke(cell * .22, '#2e2115');
-  g.restore();
+/* Both ends of the road: the lander they walk out of and the town they are
+   walking to. The town's windows go dark as the core takes damage. */
+function drawEnds() {
+  const a = world.path[0], b = world.path[1], e = world.path[world.path.length - 1];
+  const now = performance.now();
+  ctx.save();
+  ctx.translate(a.x, a.y); ctx.rotate(Math.atan2(b.y - a.y, b.x - a.x));
+  blit('lander', C() * .95, 0, 0, g => Art.drawLander(g, C()));
+  // the ramp light brightens while a column is coming down it
+  const busy = world.enemies.some(q => q.dist < 70);
+  Art.drawRampLight(ctx, C(), busy ? (reduce ? .75 : .6 + .3 * Math.abs(Math.sin(now / 160))) : .35);
+  ctx.restore();
+  Art.drawTown(ctx, e.x, e.y, C(),
+    Math.max(0, world.integrity / E.DIFFICULTIES[world.difficulty].integrity),
+    reduce ? .5 : .38 + .22 * Math.abs(Math.sin(now / 500)));
 }
 
-function drawCore() {
-  const e = world.path[world.path.length - 1];
-  const pulse = reduce ? .6 : .45 + .35 * Math.abs(Math.sin(performance.now() / 400));
-  // the thing you are defending, so it gets to be the hottest point on the board
-  glowStroke(ctx, c => c.arc(e.x, e.y, C() * .48, 0, TAU), '#e0503c', 2, undefined, pulse);
-  glowDot(ctx, e.x, e.y, C() * .24, '#e0503c');
-  glowDot(ctx, e.x, e.y, C() * .10, '#ffd8ce');
+/* Which lane of the road each vehicle keeps to. The engine moves everything
+   along one line; walking the small ones side by side is drawing only, so a
+   crowd reads as a crowd. The big ones hold the middle. */
+const LANES = {
+  surge: [-.15, .15], spark: [-.17, .17], swarm: [-.2, .02, .2, -.09, .11], phase: [-.13, .13], patch: [0],
+};
+const lanes = new WeakMap();
+let laneCount = 0;
+/** Where an enemy is drawn. Reads the road a little behind and ahead, so a
+ *  lane swings round a corner instead of jumping across it. */
+function lanePos(e) {
+  let seat = lanes.get(e);
+  if (!seat) {
+    const set = LANES[e.type] || [0];
+    lanes.set(e, seat = { side: set[laneCount++ % set.length] * C(), a: 0 });
+  }
+  const p = E.enemyPos(world, e);
+  const q = E.atS(world.path, world.pathLen, Math.max(0, e.dist - 14));
+  const n = E.atS(world.path, world.pathLen, Math.min(world.pathLen, e.dist + 14));
+  const dx = n.x - q.x, dy = n.y - q.y, d = Math.hypot(dx, dy) || 1;
+  seat.a = Math.atan2(dy, dx);
+  return { x: p.x - dy / d * seat.side, y: p.y + dx / d * seat.side };
 }
 
-/* Towers are exactly what `extrude` is for: discrete objects sitting on a dark
-   board, where a dark body with a lit rim and a face offset behind reads as a
-   solid installation bolted to the grid. (Contrast Feedline's head, where the
-   same treatment punched a hole in a glowing tube.) */
 /* How far each tower's barrel is deployed, 0..1, keyed by cell. Presentation
    state, so it lives here rather than on the world — the engine has no opinion
    about how long a barrel takes to slide out. */
@@ -2085,7 +2023,7 @@ const TRAVERSE = 9;                // radians/sec the barrel can swing
  *  that is gone it simply holds its last bearing rather than snapping. */
 function desiredAim(t, cx, cy) {
   if (t.aim && world.enemies.includes(t.aim)) {
-    const p = E.enemyPos(world, t.aim);
+    const p = lanePos(t.aim);              // where it is drawn, not the centre line
     return Math.atan2(p.y - cy, p.x - cx);
   }
   const reach = E.stats(world, t).range + E.READY_SLEEP_MARGIN;
@@ -2120,19 +2058,12 @@ function stepAim(t, key, dt) {
   aimAngle.set(key, Math.abs(d) <= step ? want : have + Math.sign(d) * step);
 }
 
-/* A tower's ring never changes: same type, same size, same extrusion, every
-   frame, for every tower of that type on the board. Drawn live it was six glow
-   passes each — and measured, the ring was the single most expensive thing in
-   the game, at roughly 0.62ms per tower per frame with twenty-odd on a board.
-   That is a cost paid in ordinary play, not only in the wave-dumping case that
-   surfaced it.
-
-   Cached to a small offscreen canvas and blitted, it is one `drawImage`. Keyed
-   by type and radius, so a layout change (which changes the cell size) simply
-   builds new sprites and the old ones fall out of use. Everything that *does*
-   change per tower — the hub, the barrel, the aim — is still drawn live. */
-const bodySprites = new Map();
-const bodyPad = (rr) => Math.ceil(rr + 10);
+/* Machines never change shape, so each is painted once to a small canvas and
+   blitted: a class's pad, arm and ball, and each vehicle facing each way. A
+   board of thirty towers and a hundred vehicles is then a few hundred
+   `drawImage`s. What does change (aim, how far a barrel is out, damage, frost)
+   is a transform or an overlay on top. */
+const sprites = new Map();
 
 /* Whether offscreen sprites are usable at all, decided once.
    
@@ -2153,86 +2084,70 @@ const SPRITES_OK = (() => {
   } catch { return false; }
 })();
 
-function towerBody(type, rr, cell) {
-  const key = type + '|' + Math.round(rr);
-  let cv = bodySprites.get(key);
-  if (cv) return cv;
-  const pad = bodyPad(rr), size = pad * 2;
-  cv = document.createElement('canvas');
-  cv.width = size; cv.height = size;
-  const g2 = cv.getContext('2d');
-  extrudeDisc(g2, pad, pad, rr, E.TOWER_TYPES[type].col, {
-    depth: Math.max(4, cell * .10), width: 2,
-    body: 'rgba(24,44,56,.98)', back: 'rgba(13,26,34,.98)',
-  });
-  bodySprites.set(key, cv);
-  return cv;
+/** Draw `paint` centred at (x, y), from a cached copy where that works. `half`
+ *  is half the sprite's size in board units. */
+function blit(key, half, x, y, paint) {
+  if (!SPRITES_OK) { ctx.save(); ctx.translate(x, y); paint(ctx); ctx.restore(); return; }
+  let s = sprites.get(key);
+  if (!s) {
+    s = document.createElement('canvas');
+    s.width = s.height = Math.ceil(half * 2 * SS);
+    const g = s.getContext('2d');
+    g.setTransform(SS, 0, 0, SS, s.width / 2, s.height / 2);
+    paint(g);
+    sprites.set(key, s);
+  }
+  const w = s.width / SS;
+  ctx.drawImage(s, x - w / 2, y - w / 2, w, w);
 }
 
 function drawTower(t) {
   const cell = C();
   const cx = (t.c + .5) * cell, cy = (t.r + .5) * cell;
   const col = E.TOWER_TYPES[t.type].col;
-  const rr = cell * .32;
-  const out = barrelOut.get(t.c + ',' + t.r) ?? 0;
+  const r = cell * Art.TOWER_BALL[t.type], half = r * 3.6;
+  const key = t.c + ',' + t.r, out = barrelOut.get(key) ?? 0;
 
-  // The body is lifted well above the board color on purpose. At the default
-  // near-black it vanished into the background and the tower read as a hollow
-  // ring rather than as a solid object bolted to the grid.
-  if (SPRITES_OK) {
-    const pad = bodyPad(rr);
-    ctx.drawImage(towerBody(t.type, rr, cell), Math.round(cx - pad), Math.round(cy - pad));
-  } else {
-    extrudeDisc(ctx, cx, cy, rr, col, {
-      depth: Math.max(4, cell * .10), width: 2,
-      body: 'rgba(24,44,56,.98)', back: 'rgba(13,26,34,.98)',
-    });
-  }
-
-  /* Idle, a tower is an empty ring — the extrudeDisc above and nothing else.
-     As something comes within reach it fills a solid hub and slides its barrel
-     out of it. So a glance at the board says which half of your defense is
-     about to be doing the work, and a quiet stretch of route looks quiet
-     instead of looking identical to a busy one. */
-  if (out > 0.01) {
-    /* The hub, emissive like everything else that is meant to read as powered.
-       It used to be a flat `ctx.fill()` while the ring went through extrudeDisc
-       and the barrel through glowStroke, so a deployed tower had a dead spot at
-       its center. `glowDot` plus a small hot core is the same pairing `drawCore`
-       uses — the established "this thing is lit" idiom in this file. */
+  /* Asleep, an emplacement is a dull ball with its gun drawn in. As something
+     comes within reach the ball lights and the gun slides out, so a glance
+     says which half of the defense is about to be doing the work. */
+  blit(t.type + ':pad', half, cx, cy, g => Art.drawPad(g, t.type, 0, 0, r));
+  const arm = () => {
+    // on the bearing stepTowerArt has been easing toward
+    const a = aimAngle.get(key) ?? -Math.PI / 2;
+    ctx.save();
+    ctx.translate(cx, cy); ctx.rotate(a);
+    if (Math.cos(a) < 0) ctx.scale(1, -1);          // keep the light on top
+    ctx.translate((out - 1) * r * Art.GUN_SLIDE[t.type], 0);
+    blit(t.type + ':arm', half, 0, 0, g => Art.drawArm(g, t.type, r));
+    ctx.restore();
+  };
+  if (t.type !== 'coil') arm();
+  blit(t.type + ':ball', half, cx, cy, g => Art.drawBall(g, t.type, 0, 0, r, false));
+  if (out > .01) {
     ctx.globalAlpha = out;
-    glowDot(ctx, cx, cy, rr * .34 * out, col);
-    if (!reduce) glowDot(ctx, cx, cy, rr * .15 * out, '#ffffff');
+    blit(t.type + ':lit', half, cx, cy, g => Art.drawBall(g, t.type, 0, 0, r, true));
     ctx.globalAlpha = 1;
-
-    // the barrel, on the bearing stepTowerArt has been easing toward
-    const a = aimAngle.get(t.c + ',' + t.r) ?? -Math.PI / 2;
-    // extends *from* the hub, so the movement reads as the barrel sliding out
-    const from = rr * .3, to = from + (rr * 1.5 - from) * out;
-    glowStroke(ctx, c => {
-      c.moveTo(cx + Math.cos(a) * from, cy + Math.sin(a) * from);
-      c.lineTo(cx + Math.cos(a) * to, cy + Math.sin(a) * to);
-    }, col, 2.6, undefined, out);
+  }
+  if (t.type === 'coil') {                           // its rings go round the ball
+    ctx.globalAlpha = .55 + .45 * out;
+    blit('coil:arm', half, cx, cy, g => Art.drawArm(g, 'coil', r));
+    ctx.globalAlpha = 1;
   }
 
-  /* Level pips, kept as hard little marks rather than glows — they are counted,
-     not admired, and a halo would blur one into the next. Ten of them now, so
-     they ring the base instead of sitting in a row: a row of ten at 6px would
-     be wider than the cell. Unearned levels are drawn dim rather than omitted,
-     so the gauge has a fixed size and you can see how far along it is. */
-  const level = Math.min(E.MAX_LEVEL, t.level || 1);
+  /* Level pips, kept as hard little marks: they are counted, not admired. Ten,
+     ringing the pad, with the unearned ones dim rather than missing so the
+     gauge has a fixed size. */
+  const level = Math.min(E.MAX_LEVEL, t.level || 1), pr = Math.min(cell * .46, r * Art.padRadius(t.type) + 4);
   for (let i = 0; i < E.MAX_LEVEL; i++) {
-    // start at the bottom and run clockwise, leaving the top clear for the barrel
     const a = Math.PI * 0.5 + (i / E.MAX_LEVEL) * TAU;
-    const px = cx + Math.cos(a) * (rr + 5), py = cy + Math.sin(a) * (rr + 5);
-    if (i < level) glowDot(ctx, px, py, 1.9, col);
-    else { ctx.fillStyle = 'rgba(230,233,226,.16)'; ctx.beginPath(); ctx.arc(px, py, 1.3, 0, TAU); ctx.fill(); }
+    ctx.fillStyle = i < level ? col : 'rgba(10,16,18,.6)';
+    ctx.beginPath(); ctx.arc(cx + Math.cos(a) * pr, cy + Math.sin(a) * pr, i < level ? 2.3 : 1.5, 0, TAU); ctx.fill();
   }
 }
 
 function drawEnemy(e, p) {
   const T = E.ENEMY_TYPES[e.type];
-  const col = T.col;
 
   // A patch's reach, so "why is that one healing?" is answerable by looking.
   // Skipped when crowded: a dashed ring per healer is a lot of path work, and
@@ -2244,58 +2159,28 @@ function drawEnemy(e, p) {
     ctx.setLineDash([]);
   }
 
-  /* Type color always wins, with `slow` laid over it as a translucent frost
+  /* The machine always wins, with `slow` laid over it as a translucent frost
      rather than replacing the fill. Replacing it used to repaint a slowed enemy
      in a flat blue that is almost exactly Shell's own color, so "held up" and
      "plated" were indistinguishable — and which of the two you're looking at
      changes what you should build. */
-  /* A halo AROUND a full-strength body, never instead of one. Feedline's food
-     shipped with a shrunken opaque core wrapped in haze and became genuinely
-     hard to find; these are smaller, there are more of them, and they have to
-     be told apart, so the solid disc stays exactly the size it was and only
-     gains a glow outside it. */
   /* Invaders are cubes; defenders are spheres. That rule is the whole visual
-     half of the setting, and it is absolute — no rounded corners, no
-     compromise, because a board is only readable at a glance if the shape
-     alone tells you which side something is on.
-     These march in formation on the ground, so they do not tumble. */
+     half of the setting, and it is absolute, because a board is only readable
+     at a glance if shape alone says which side something is on. They march, so
+     the hull never tumbles: only its deck turns, to the nearest quarter. */
   const s = e.r * 1.9;                       // a square of comparable visual mass
   const half = s / 2;
   const face = (c) => c.rect(p.x - half, p.y - half, s, s);
-
-  /* `cube`, not `extrudeRect`. Both draw a front face and an offset back one,
-     but only `cube` strokes the four edges joining them — which, per its own
-     note in glow.js, is "what say 'solid', not 'two squares'". Its default
-     depth is far deeper too (0.34× the size against extrudeRect's ~0.12), and
-     between them that is the whole difference between reading flat and
-     reading like a box. Center-origin, unlike extrudeRect's top-left.
-
-     `rot` stays 0: these march in formation on the ground and must not tumble.
-
-     Health is brightness. There is no hp bar any more — a damaged cube simply
-     goes dark, which is legible at a glance on a board with thirty of them and
-     costs no pixels above each one. */
-  const lit = 0.3 + 0.7 * Math.max(0, e.hp / e.maxhp);
-  /* The cheap body underneath, always: a filled square and one outline. Still a
-     square, still the type's colour, still darkening as it takes damage — the
-     three things that make a board readable. It costs almost nothing, and
-     having it under the cube is what lets the extrusion and glow fade out over
-     it instead of being switched off from one frame to the next. */
-  ctx.fillStyle = dimq('rgba(24,44,56,.98)', lit);
-  ctx.beginPath(); face(ctx); ctx.fill();
-  ctx.strokeStyle = dimq(col, lit);
-  ctx.lineWidth = 1.6;
-  ctx.beginPath(); face(ctx); ctx.stroke();
-
-  if (crowdMix < 1) {
-    // the expensive half, faded by however far into crowd mode the board is
-    if (crowdMix > 0) ctx.globalAlpha = 1 - crowdMix;
-    cube(ctx, p.x, p.y, s, dimq(col, lit), {
-      width: 1.8,
-      body: dimq('rgba(24,44,56,.98)', lit),
-      back: dimq('rgba(13,26,34,.98)', lit),
-    });
-    ctx.globalAlpha = 1;
+  const turn = ((Math.round((lanes.get(e)?.a ?? 0) / (Math.PI / 2)) % 4) + 4) % 4;
+  blit(`${e.type}:${turn}:${s}`, half * 2.4, p.x, p.y,
+    g => Art.drawVehicle(g, e.type, 0, 0, s, turn * Math.PI / 2));
+  /* Health is brightness. There is no hp bar: a damaged machine's deck goes
+     dark, which is legible on a board with thirty of them. The outline keeps
+     its colour, or a battered column would all be one type. */
+  const lit = Math.max(0, Math.min(1, e.hp / e.maxhp));
+  if (lit < 1) {
+    ctx.fillStyle = `rgba(6,9,11,${((1 - lit) * .7).toFixed(2)})`;
+    ctx.fillRect(p.x - half + 1, p.y - half + 1, s - 2, s - 2);
   }
   if (e.slow > 0) {
     ctx.fillStyle = 'rgba(150,220,255,.5)';
@@ -2415,6 +2300,8 @@ function drawBeams() {
     }
   }
 }
+
+/* ---------- end art ---------- */
 
 let hoverCell = null;
 cv.addEventListener('pointermove', e => {

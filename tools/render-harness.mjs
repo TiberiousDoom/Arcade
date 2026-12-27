@@ -102,10 +102,12 @@ export function bootGame(htmlPath, { width = 900, height = 1300, storage = null,
          Every shell converts a pointer position into board coordinates by
          scaling with that rect — `(clientX - left) * (W / rect.width)` — which
          with a zero width yields Infinity and lands nowhere. Reporting the
-         canvas's own pixel size makes client coordinates map 1:1 onto board
-         coordinates, so a test can click a cell by its board position. */
+         board's size makes client coordinates map 1:1 onto board coordinates,
+         so a test can click a cell by its board position. That is the canvas's
+         pixel size, except where a shell backs its board at more than 1x. */
       w.HTMLCanvasElement.prototype.getBoundingClientRect = function () {
-        const width = this.width || 300, height = this.height || 150;
+        const L = this.id === 'cv' ? w.__world?.L : null;
+        const width = L?.W || this.width || 300, height = L?.H || this.height || 150;
         return { x: 0, y: 0, left: 0, top: 0, right: width, bottom: height,
                  width, height, toJSON() { return this; } };
       };

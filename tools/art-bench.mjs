@@ -3,6 +3,7 @@
      node tools/art-bench.mjs airburst
      node tools/art-bench.mjs shield-wall
      node tools/art-bench.mjs bulkhead
+     node tools/art-bench.mjs choke-point
 
    A review page for a game's art in a real browser on a real GPU — the only
    place it can be judged. The render harness draws through node-canvas, which
@@ -38,6 +39,7 @@ if (!game || !existsSync(join(root, 'tools', `${game}-bench.template.html`))) {
  *  exported — so modules that each define TAU or clamp cannot collide. */
 function scoped(src) {
   const names = [...src.matchAll(/^export (?:const|function|let) (\w+)/gm)].map(m => m[1]);
+  src = src.replace(/^import .*\n/gm, '');        // resolved by the names already on the page
   return { names, code: `(() => {\n${src.replace(/^export /gm, '')}\nreturn { ${names.join(', ')} };\n})()` };
 }
 
@@ -58,6 +60,8 @@ const libs = [
   `const { ${fx.names.join(', ')} } = ${fx.code};`,
   `const { ${backdrop.names.join(', ')} } = ${backdrop.code};`,
   `const E = ${engine.code};`,
+  // a game whose drawings live in their own module (Choke Point)
+  ...(existsSync(join(root, `games/${game}/art.js`)) ? [`const Art = ${scoped(read(`games/${game}/art.js`)).code};`] : []),
 ].join('\n\n');
 
 const page = read(`tools/${game}-bench.template.html`)

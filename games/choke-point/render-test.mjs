@@ -12,6 +12,9 @@ import { bootAndStart, wait } from '../../tools/render-harness.mjs';
 
 // fileURLToPath, not .pathname — on Windows the latter yields a leading slash
 // and percent-encoded spaces, which fs rejects.
+/* Most tests here use the default shared context, which makes the shell draw
+   everything live. The long runs pass `layers: true`: the cached path a phone
+   takes, and about ten times quicker. */
 const SHELL = fileURLToPath(new URL('./choke-point.html', import.meta.url));
 
 /* A player who has held a circuit on all three difficulties — so Sever, Chain
@@ -111,6 +114,45 @@ test('every tower type renders across the level range, aiming and firing', async
 /* The barrel is a readiness tell now — bare ring when nothing is near, hub and
    barrel once something is. Both states have to survive a draw, and the second
    one only appears after the easing has had frames to run. */
+test('every circuit paints, and only the first has a bridge', async () => {
+  const g = await bootAndStart(SHELL, seasoned());
+  const { world, E } = g;
+  const { findCrossing, placeName } = await import('./art.js');
+  const names = new Set();
+  for (let i = 0; i < E.ROUTE_COUNT; i++) {
+    E.resetGame(world, { routeIndex: i });
+    world.running = true;
+    names.add(placeName(i));
+    const x = findCrossing(world.path);
+    assert.equal(!!x, i === 0, `circuit ${i + 1}`);
+    if (x) {
+      // both passes really are at the crossing, the first of them underneath
+      for (const s of [x.under, x.over]) {
+        const p = E.atS(world.path, world.pathLen, s);
+        assert.ok(Math.hypot(p.x - x.x, p.y - x.y) < 1e-6);
+      }
+      assert.ok(x.under < x.over);
+    }
+    // someone under the bridge, someone on it, and the core on its last legs
+    const at = x ? [x.under, x.over] : [40];
+    world.enemies = at.map(dist => ({ type: 'surge', dist, hp: 5, maxhp: 20, speed: 0, r: 12, slow: 0 }));
+    world.integrity = 1;
+    g.frame(1000 + i * 20);
+    assert.deepEqual(g.errors, [], `circuit ${i + 1} threw`);
+  }
+  assert.equal(names.size, E.ROUTE_COUNT, 'five different places');
+});
+
+test('walking side by side is drawing only', async () => {
+  const g = await bootAndStart(SHELL, seasoned());
+  const { world, E } = g;
+  world.enemies = [100, 100, 100].map(dist => ({ type: 'surge', dist, hp: 20, maxhp: 20, speed: 0, r: 12, slow: 0 }));
+  const before = JSON.stringify(world.enemies.map(e => E.enemyPos(world, e)));
+  g.frame(1000); g.frame(1016);
+  assert.equal(JSON.stringify(world.enemies.map(e => E.enemyPos(world, e))), before);
+  assert.deepEqual(Object.keys(world.enemies[0]).filter(k => /lane|side|seat/.test(k)), [], 'nothing left on the enemy to be saved');
+});
+
 test('towers draw both idle and deployed', async () => {
   const g = await bootAndStart(SHELL, seasoned());
   const { world, E } = g;
@@ -179,7 +221,7 @@ test('the armory opens and renders every class and track', async () => {
    kills the second, so a row you can suddenly afford stays greyed out. Both are
    asserted here, together, because either one alone passes on the broken build. */
 test('the armory pauses the wave but keeps repainting affordability', async () => {
-  const g = await bootAndStart(SHELL, seasoned());
+  const g = await bootAndStart(SHELL, { ...seasoned(), layers: true });
   const { world, window: w } = g;
   const doc = w.document;
   const enabled = () => [...doc.querySelectorAll('#shopClasses .armTable button[data-t]')]
@@ -329,7 +371,7 @@ test('the palette quotes the price the board is actually charging', async () => 
 });
 
 test('rush latches down, and lets go when the wave has finished arriving', async () => {
-  const g = await bootAndStart(SHELL, seasoned());
+  const g = await bootAndStart(SHELL, { ...seasoned(), layers: true });
   const { world, window: w } = g;
   const doc = w.document;
   const rush = doc.getElementById('rushWave');
@@ -637,7 +679,7 @@ test('an open panel is bounded by the screen, and its buttons are one size', asy
 });
 
 test('a fork and a mark both draw on a real board', async () => {
-  const g = await bootAndStart(SHELL, swept());
+  const g = await bootAndStart(SHELL, { ...swept(), layers: true });
   const { world, E } = g;
   world.components = 99999;
   world.classUpgrades.node.chain = E.CLASS_MAX;
@@ -808,7 +850,7 @@ test('a drag the system cancels is not finished by the next tap', async () => {
 });
 
 test('a run through several waves never throws while drawing', async () => {
-  const g = await bootAndStart(SHELL, seasoned());
+  const g = await bootAndStart(SHELL, { ...seasoned(), layers: true });
   const { world, E } = g;
   world.components = 99999;
   let placed = 0;

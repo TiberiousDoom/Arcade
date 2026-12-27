@@ -30,8 +30,10 @@ export function fadeSides(g, W, H, width = 70) {
   g.restore();
 }
 
-/** @returns (key, paint) => void. Repaints only when `key` changes. */
-export function makeBackdrop(ctx, W, H) {
+/** @param scale backing pixels per unit, for a board drawn above 1x. `ctx` is
+ *  expected to carry the same scale; the painter always works in units.
+ *  @returns (key, paint) => void. Repaints only when `key` changes. */
+export function makeBackdrop(ctx, W, H, scale = 1) {
   let cache = null, cachedKey;
   const usable = (() => {
     try {
@@ -46,12 +48,13 @@ export function makeBackdrop(ctx, W, H) {
     if (!usable) { ctx.save(); paint(ctx); ctx.restore(); return; }
     if (!cache || cachedKey !== key) {
       cache = cache || document.createElement('canvas');
-      cache.width = W; cache.height = H;
+      cache.width = W * scale; cache.height = H * scale;
       const g = cache.getContext('2d');
+      if (scale !== 1) g.scale(scale, scale);       // resizing reset the transform
       g.clearRect(0, 0, W, H);
       paint(g);
       cachedKey = key;
     }
-    ctx.drawImage(cache, 0, 0);
+    ctx.drawImage(cache, 0, 0, W, H);
   };
 }
