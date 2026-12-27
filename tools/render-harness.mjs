@@ -20,13 +20,19 @@ import { inlineGame } from './inline.mjs';
 /**
  * @param htmlPath  absolute path to a game shell
  * @param opts.width/height  backing canvas size; only needs to be big enough
- * @returns { window, errors, frame, world, E, draw }
+ * @param opts.layers  give every canvas its own context, as a browser does.
+ *        Without it they all share one, which the shells detect, so their
+ *        cached sprites and backdrops fall back to drawing live and the cached
+ *        path (the one a phone runs) is never executed.
+ * @returns { window, errors, frame, world, E, draw, stamps }
+ *
+ * `stamps` counts canvas-to-canvas blits, keyed by the source's "WxH".
  *
  * `errors` accumulates anything thrown during boot or during a frame — assert
  * it is empty. A shell that throws while initialising leaves `world` undefined,
  * which is the loudest possible signal that something is wrong.
  */
-export function bootGame(htmlPath, { width = 900, height = 1300, storage = null } = {}) {
+export function bootGame(htmlPath, { width = 900, height = 1300, storage = null, layers = false } = {}) {
   let html = inlineGame(htmlPath)
     // jsdom does not execute `type="module"` scripts. The inlined script has no
     // imports left, so running it as a classic script is equivalent.
@@ -42,6 +48,35 @@ export function bootGame(htmlPath, { width = 900, height = 1300, storage = null 
   const surface = createCanvas(width, height);
   const ctx = surface.getContext('2d');
   const errors = [];
+  const stamps = {};
+
+  /* One node-canvas behind each jsdom canvas element. The game board keeps
+     `ctx`; drawImage is taught to accept a jsdom canvas as its source. */
+  const backing = new WeakMap();
+  const teach = (c) => {
+    const draw = c.drawImage.bind(c);
+    c.drawImage = (src, ...rest) => {
+      const b = backing.get(src);
+      if (!b) return draw(src, ...rest);
+      const key = `${src.width}x${src.height}`;
+      stamps[key] = (stamps[key] || 0) + 1;
+      return draw(b.canvas, ...rest);
+    };
+    return c;
+  };
+  if (layers) teach(ctx);
+  const layerFor = (el) => {
+    if (!layers || el.id === 'cv') return ctx;
+    let b = backing.get(el);
+    if (!b) {
+      const canvas = createCanvas(el.width, el.height);
+      backing.set(el, b = { canvas, g: teach(canvas.getContext('2d')) });
+    }
+    // setting a canvas's size resizes (and clears) it, as in a browser
+    if (b.canvas.width !== el.width) b.canvas.width = el.width;
+    if (b.canvas.height !== el.height) b.canvas.height = el.height;
+    return b.g;
+  };
 
   const dom = new JSDOM(html, {
     runScripts: 'dangerously',
@@ -60,7 +95,7 @@ export function bootGame(htmlPath, { width = 900, height = 1300, storage = null 
       // for both, and the games are portrait-only regardless
       w.matchMedia = () => ({ matches: false, addEventListener() {}, addListener() {} });
       const noop = () => {};
-      w.HTMLCanvasElement.prototype.getContext = () => ctx;
+      w.HTMLCanvasElement.prototype.getContext = function () { return layerFor(this); };
       w.HTMLCanvasElement.prototype.setPointerCapture = noop;
       w.HTMLCanvasElement.prototype.releasePointerCapture = noop;
       /* jsdom lays nothing out, so getBoundingClientRect returns all zeros.
@@ -90,6 +125,7 @@ export function bootGame(htmlPath, { width = 900, height = 1300, storage = null 
     // here, since a headless browser throttles rAF to the point of not
     // compositing at all. `surface.toBuffer('image/png')`.
     surface,
+    stamps,
     get world() { return w.__world; },
     get E() { return w.__E; },
     frame: (t) => w.__frame(t),

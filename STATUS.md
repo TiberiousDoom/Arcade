@@ -1,6 +1,6 @@
 # STATUS
 
-Last updated: 2026-12-27 (v59 — a visual pass over all six games and both cabinets; next is still Bulkhead, the last classic, see [docs/pre-release-plan.md](docs/pre-release-plan.md))
+Last updated: 2026-12-27 (v60 — tests for the v59 pass, and a resumed run no longer replays the warp-in; next is still Bulkhead, the last classic, see [docs/pre-release-plan.md](docs/pre-release-plan.md))
 
 ## Read this first
 
@@ -23,6 +23,14 @@ Serve the repo first — the shells use ES modules, so `file://` won't work:
 - **Choke Point** ([games/choke-point/choke-point.html](games/choke-point/choke-point.html)) — playable and complete, and **winnable**: grid tower-defense, four tower classes (node/breaker/coil, plus Sever earned on Medium) that level themselves from combat XP, a persistent per-class armory of six tracks, five circuits and three difficulties all earned by winning, components economy, core integrity, per-tower targeting priority, lossless rotation. Tap or drag to build; tap or drag a built tower to move it.  Verified in a browser (build/economy, wave spawn+clear, kills, leaks→game over, score persistence, transpose rotation + pause, upgrade popup, audio mute), and played on a phone each round — touch build/move and the portrait transpose are the primary path.
 
 **All tests pass** — run them with `node --test games/*/engine.test.js shared/*.test.js` (logic) and `node --test games/*/render-test.mjs games/*/resume-test.mjs` (shells, after `npm install --no-save jsdom canvas`). The counts move every build, so they are in each build's notes rather than here.
+
+## v60 — test gaps closed (2026-12-27)
+
+The engines were already well covered (99% of lines or more). The gaps were around them: the shared modules, the service worker and the cabinets had no direct tests, and no test had ever run the cached-canvas path a phone runs, because the render harness gave every canvas one context (`bootGame(..., { layers: true })` now gives each its own).
+
+Writing them found one bug: resuming a Shield Wall or Hull Breach run saved before anything was destroyed replayed the warp-in. Fixed.
+
+**Still untested:** how anything looks (phone and art benches), sound beyond `audio.test.js`'s Airburst rules, and `?nosw` cache deletion in `shared/pwa.js`.
 
 ## v59 — a visual pass (2026-12-27)
 

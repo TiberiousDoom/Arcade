@@ -760,6 +760,32 @@ test('a tower can be dragged to a new cell, and the board draws the pending move
   assert.deepEqual(g.errors, [], 'the move threw');
 });
 
+test('a drag the system cancels is not finished by the next tap', async () => {
+  const g = await bootAndStart(SHELL, seasoned());
+  const { world, E, window: w } = g;
+  world.components = 9999;
+  const cells = [];
+  for (let r = 0; r < world.L.ROWS; r++)
+    for (let c = 0; c < world.L.COLS; c++)
+      if (E.canBuild(world, c, r, 'node')) cells.push({ c, r });
+  const [from, to] = cells;
+  assert.ok(E.buildTower(world, from.c, from.r, 'node'));
+
+  const cv = w.document.getElementById('cv');
+  const a = E.cellCenter(world.L, from.c, from.r), b = E.cellCenter(world.L, to.c, to.r);
+  const at = (p) => ({ clientX: p.x, clientY: p.y, bubbles: true });
+  cv.dispatchEvent(new w.PointerEvent('pointerdown', at(a)));
+  w.dispatchEvent(new w.PointerEvent('pointermove', at(b)));
+  w.dispatchEvent(new w.PointerEvent('pointercancel', { bubbles: true }));
+  cv.dispatchEvent(new w.PointerEvent('pointerdown', at(b)));
+  w.dispatchEvent(new w.PointerEvent('pointerup', at(b)));
+  await wait(30);
+
+  assert.equal(world.towers[0].c, from.c, 'the tower stayed where it was');
+  assert.equal(world.towers[0].r, from.r);
+  assert.deepEqual(g.errors, []);
+});
+
 test('a run through several waves never throws while drawing', async () => {
   const g = await bootAndStart(SHELL, seasoned());
   const { world, E } = g;
