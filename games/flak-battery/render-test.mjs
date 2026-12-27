@@ -16,8 +16,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { bootAndStart, bootGame, wait } from '../../tools/render-harness.mjs';
-import { JSDOM } from 'jsdom';
-import { inlineGame } from '../../tools/inline.mjs';
 
 // fileURLToPath, not .pathname — on Windows the latter yields a leading slash
 // and percent-encoded spaces, which fs rejects.
@@ -790,53 +788,6 @@ test('a buy row previews what the next tier is worth, and stops at the top', asy
   assert.equal(rowFor('Calibre').querySelector('.preview'), null,
     'a maxed branch previews nothing rather than repeating its last tier');
   assert.deepEqual(g.errors, [], 'the buy-row preview threw');
-});
-
-/* The briefing page is not a game shell — no canvas, no loop — so it boots here
-   directly rather than through the render harness. It still needs the harness's
-   one trick: jsdom does not run `type="module"` scripts, and `inlineGame` has
-   already flattened the imports away, so running it as a classic script is
-   equivalent. */
-test('the briefing lists every gun and every power-up, from engine data', async () => {
-  const path = fileURLToPath(new URL('./briefing.html', import.meta.url));
-  const html = inlineGame(path).replace('<script type="module">', '<script>');
-  const errors = [];
-  const dom = new JSDOM(html, { runScripts: 'dangerously', url: 'http://localhost/g/b.html' });
-  dom.virtualConsole.on('jsdomError', e => errors.push(e.message));
-  const doc = dom.window.document;
-  const E = await import('./engine.js');
-
-  assert.deepEqual(errors, [], 'the briefing threw while building itself');
-  assert.equal(doc.querySelectorAll('#guns .card').length, E.GUN_KEYS.length,
-    'one card per gun type, including the one you start with');
-  assert.equal(doc.querySelectorAll('#powerups .card').length, E.POWERUP_KEYS.length,
-    'one card per power-up');
-
-  /* The point of the page is that it cannot drift from the game, so the
-     assertion is that the numbers on it *are* the engine's — a page with the
-     stats typed into it would pass a "does it list five guns" check forever. */
-  const guns = doc.getElementById('guns').textContent.replace(/\s+/g, ' ');
-  for (const type of E.GUN_KEYS) {
-    const G = E.GUN_TYPES[type];
-    assert.ok(guns.includes(G.name), `${type} is named`);
-    assert.ok(guns.includes(G.blurb), `${type} carries the engine's own blurb`);
-    assert.ok(guns.includes(G.dmg.toFixed(2)), `${type} quotes its real damage`);
-    // and the wave it unlocks on, which is the ladder this page has to agree with
-    assert.ok(guns.includes(String(E.RESEARCH_UNLOCK[type])), `${type} states its rung`);
-  }
-
-  const pus = doc.getElementById('powerups').textContent.replace(/\s+/g, ' ');
-  for (const kind of E.POWERUP_KEYS) {
-    const P = E.POWERUPS[kind];
-    assert.ok(pus.includes(P.name), `${kind} is named`);
-    assert.ok(pus.includes(P.blurb), `${kind} carries its blurb`);
-    if (P.dur) assert.ok(pus.includes(`${P.dur}s`), `${kind} states how long it lasts`);
-  }
-
-  // the drop economy, in the words of the constants that run it
-  const lede = doc.getElementById('dropLede').textContent;
-  assert.ok(lede.includes(`${Math.round(E.DROP_CHANCE * 100)}%`), 'the drop rate is the real one');
-  assert.ok(lede.includes(String(E.PICKUP_HITS)), 'and so is the number of rounds to prise one open');
 });
 
 /* ---------- set pieces, the scout report and deploying forward ---------- */

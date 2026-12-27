@@ -11,7 +11,7 @@
    static, versioned by hand, and the whole point is offline play. Stale-while-
    revalidate would spare the version bump but would also serve one stale run
    after every update, which is worse for a game than a manual discipline. */
-const CACHE_VERSION = 'arcade-v66';
+const CACHE_VERSION = 'arcade-v67';
 
 /* Relative URLs, resolved against this file's location — so the app still
    works when served from a subpath (a GitHub Pages project site, say) rather
@@ -49,7 +49,6 @@ const PRECACHE = [
   './shared/icons/favicon-32.png',
 
   './games/flak-battery/flak-battery.html',
-  './games/flak-battery/briefing.html',
   './games/flak-battery/engine.js',
   './games/hull-breach/hull-breach.html',
   './games/hull-breach/engine.js',
@@ -65,6 +64,17 @@ const PRECACHE = [
   './games/shield-wall/engine.js',
   './games/bulkhead/bulkhead.html',
   './games/bulkhead/engine.js',
+
+  './wiki/index.html',
+  './wiki/entries.js',
+  // one picture per machine, and the guns again with two and three barrels
+  ...[
+    'std', 'carrier', 'armored', 'volatile', 'shielded', 'regen', 'splitter', 'hardened', 'head',
+    'standard', 'standard-2', 'standard-3', 'auto', 'auto-2', 'auto-3', 'rail', 'rail-2', 'rail-3',
+    'mortar', 'mortar-2', 'mortar-3', 'ion', 'ion-2', 'ion-3',
+    'surge', 'spark', 'swarm', 'load', 'shell', 'patch', 'phase', 'tank',
+    'node', 'breaker', 'coil', 'sever', 'mothership', 'lander', 'town',
+  ].map(id => `./wiki/img/${id}.webp`),
 ];
 
 self.addEventListener('install', (e) => {

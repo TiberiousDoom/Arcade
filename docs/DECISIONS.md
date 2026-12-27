@@ -2277,3 +2277,11 @@ From wave 28 every column was the same 78 craft in the same order, so nothing ab
 - **The searchlight is the aim line, not an extra.** It keeps the wall bounce the dashes had. In a blackout it is the same beam that cuts the dark.
 - **The kinds' colours moved in the engine's table**, since the scout report, debris and floaters all read it. Drones went from green to grey-blue: they are most of the column and should be the quietest thing in it.
 - **Machine parts moved to `shared/machines.js`** once a second game needed them, per the rule on `shared/`.
+
+## 2026-12-27 — The wiki is one page of photographs, with the numbers left in the engines
+
+- **Photographs of the 3D models, not the models.** three.js alone is about 600 KB, and a phone would build each model before showing it. A picture is about 18 KB and works offline.
+- **The models live in `tools/models/`.** They were only in an artifact. A picture nobody can take again goes stale the first time a machine changes.
+- **One page for both games.** The two share a look and a story. A page per game would have been two copies of the same layout.
+- **`briefing.html` was absorbed, not kept beside it.** Its rule came along: numbers are read from the engine at load. Its prose moved to `wiki/entries.js`.
+- **Nothing is hidden until met.** Each entry says which wave a machine first appears on, the same way locked towers and guns show what opens them.

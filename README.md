@@ -56,6 +56,7 @@ classics.html       cabinet: Feedline, Hull Breach, Airburst, Shield Wall, Bulkh
 manifest.webmanifest, sw.js    PWA: installable, offline
 games/<name>/       engine.js (pure logic) + a shell (rendering, input, loop)
 shared/             theme, fit-to-screen, particles, fonts, icons
+wiki/               field guide to the two invasion games' machines
 docs/DECISIONS.md   why things are the way they are
 STATUS.md           what's done and what's next
 ```
