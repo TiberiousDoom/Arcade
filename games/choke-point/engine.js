@@ -553,7 +553,24 @@ export const ENEMY_TYPES = {
      biggest thing on the board, and the slowest. */
   tank:  { name: 'Tank',  hp: 150, speed: 32, bounty: 6, r: 22, col: '#c76b8a',
            deploys: 'swarm', deployCount: 4, deployEvery: 3.2, deployStop: 1.1 },
+  /* v68: the later enemies. Nothing new arrived after wave 10, so two thirds of
+     a winning run was the same roster with more health. Each asks one question
+     the first eight do not:
+       plates   that many hits are stopped outright, whatever they were worth.
+                Shell's mirror: many small hits are right and one big one is
+                wasted, so late Nodes have a job
+       jams     towers inside its reach reload slower. The first enemy that acts
+                on the defence rather than on the road
+       bolts    runs once it is hurt, so half-killing it makes it worse
+       leak     what it costs the core if it gets through */
+  brick: { name: 'Brick', hp: 55, speed: 46, bounty: 4, r: 16, col: '#cdb38b', plates: 8 },
+  jam:   { name: 'Jam', hp: 60, speed: 48, bounty: 5, r: 14, col: '#7a6cf0', jams: 96 },
+  dash:  { name: 'Dash', hp: 48, speed: 58, bounty: 4, r: 12, col: '#ff8a80', boltsBelow: 0.5, boltSpeed: 2 },
+  siege: { name: 'Siege', hp: 520, speed: 26, bounty: 14, r: 25, col: '#9c5a44', leak: 5 },
 };
+/** How much longer a jammed tower takes to reload. One jammer or five, the
+ *  same: stacking would switch a corner of the board off altogether. */
+export const JAM_SLOW = 1.8;
 export const ENEMY_KEYS = Object.keys(ENEMY_TYPES);
 
 /** Components a kill pays, after the difficulty's cut. Fractional bounties are
@@ -885,6 +902,7 @@ export const START_INTEGRITY = diffOf(DEFAULT_DIFFICULTY).integrity;
  *  reasoning as Flak Battery's KIND_UNLOCK. */
 export const ENEMY_UNLOCK = {
   surge: 1, spark: 3, swarm: 4, load: 5, shell: 7, patch: 8, phase: 9, tank: 10,
+  brick: 14, jam: 19, dash: 24, siege: 35,
 };
 
 /** Types available on a given wave, in unlock order. */
@@ -939,6 +957,25 @@ export function wavePlan(n) {
   if (wave >= 14) groups.push({ type: 'swarm', count: 6 + past5(wave), gap: 0.14 });
   if (wave >= 16) groups.push({ type: 'spark', count: 4 + Math.floor(wave / 3), gap: 0.35 });
 
+  /* The later enemies take places rather than adding them: a wave with a Brick
+     in it sends fewer Loads. What changes past wave 14 is the question, and the
+     length and weight of a wave stay where v63 put them. Read from `n`, not the
+     capped `wave`, or nothing past the cap could ever arrive. */
+  const late = (type, count, gap, instead) => {
+    if (n < ENEMY_UNLOCK[type]) return;
+    for (const [k, each] of Object.entries(instead)) {
+      const g = groups.find(q => q.type === k);
+      if (g) g.count = Math.max(1, g.count - Math.round(each * count));
+    }
+    groups.push({ type, count, gap });
+  };
+  const since = (type) => n - ENEMY_UNLOCK[type];
+  late('brick', Math.min(4, 2 + Math.floor(since('brick') / 8)), 1.2, { load: 1 });
+  late('jam', Math.min(3, 1 + Math.floor(since('jam') / 8)), 3, { shell: 1 });
+  late('dash', Math.min(7, 3 + Math.floor(since('dash') / 4)), 0.7, { spark: 1.5, phase: 0.6 });
+  // one at a time and not every wave, so its arrival is an event
+  if (since('siege') % 5 === 0) late('siege', 1, 1, { surge: 12, tank: 1, load: 1 });
+
   /* A surge brings more of everything and brings it closer together. Scaling
      the plan rather than writing a separate one keeps every enemy the wave
      would normally contain — a surge is the same wave arriving harder, not a
@@ -946,7 +983,7 @@ export function wavePlan(n) {
   if (surge) {
     return groups.map(g => ({
       ...g,
-      count: Math.max(1, Math.round(g.count * SURGE_COUNT)),
+      count: g.type === 'siege' || g.type === 'jam' ? g.count : Math.max(1, Math.round(g.count * SURGE_COUNT)),
       gap: g.gap * 0.82,
     }));
   }
@@ -1035,10 +1072,11 @@ export function createWorld(opts = {}) {
        the latter and can run ahead of it, because waves overlap. This is what
        the win reads. */
     wavesCleared: 0,
+    early: [],                      // {wave, pay} owed for waves called early
     seed,
     fx: {
       kill() {}, leak() {}, shot() {}, build() {}, level() {},
-      launch() {}, impact() {}, chain() {},
+      launch() {}, impact() {}, chain() {}, early() {},
       ...(opts.fx || {}),
     },
   };
@@ -1065,7 +1103,7 @@ export function resetGame(w, opts = {}) {
   const D = diffOf(w.difficulty);
   w.components = startComponents(w.difficulty, w.routeIndex); w.integrity = D.integrity;
   w.score = 0; w.over = false;
-  w.won = false; w.justWon = false; w.wavesCleared = 0;
+  w.won = false; w.justWon = false; w.wavesCleared = 0; w.early = [];
   w.seed = 20260722;
   // classUpgrades deliberately survives: the armory is the thing that carries
   // between runs. Clearing it is a separate, explicit action in the menu.
@@ -1164,6 +1202,23 @@ export function moveTower(w, i, c, r) {
 
 /* ---------- waves ---------- */
 
+/** What sending the next wave early is worth: this share of the called wave's
+ *  own bounty, times how much of the current wave is still to arrive. */
+export const EARLY_SHARE = 0.3;
+
+/** Components on offer for calling the next wave right now.
+ *
+ *  Only enemies *still to arrive* count. Counting stragglers would pay Auto,
+ *  which calls as the queue empties, for doing nothing at all. */
+export function earlyBonus(w) {
+  if (w.over || !w.waveActive) return 0;
+  const left = w.spawnQueue.reduce((n, q) => n + (q.wave === w.wave ? 1 : 0), 0);
+  if (!left) return 0;
+  const sent = wavePlan(w.wave).reduce((n, g) => n + g.count, 0);
+  const worth = wavePlan(w.wave + 1).reduce((n, g) => n + g.count * bountyOf(w, g.type), 0);
+  return Math.floor(worth * EARLY_SHARE * Math.min(1, left / sent));
+}
+
 /** Begin the next wave. Queues its spawns onto a timeline; `step` releases them
  *  as their time comes due. Works mid-wave too: "start the next wave early"
  *  means exactly that — wave N+1's spawns are appended onto the existing
@@ -1172,7 +1227,11 @@ export function moveTower(w, i, c, r) {
 export function startWave(w) {
   if (w.over) return false;
   const overlapping = w.waveActive;
+  const pay = earlyBonus(w);
   w.wave++;
+  /* Owed, not paid. The armory is permanent, so components in hand for merely
+     pressing the button could be farmed: call thirty waves, shop, lose. */
+  if (pay > 0) w.early.push({ wave: w.wave, pay });
   const startAt = overlapping ? w.clock : 0;
   const spawns = [];
   // Each group opens partway through the one before it rather than waiting for
@@ -1245,6 +1304,7 @@ function spawnEnemy(w, type, dist = 0, wave = w.wave) {
   const e = { type, dist, hp, maxhp: hp, speed: E.speed, r: E.r, slow: 0, marked: 0, wave };
   // a deployer counts down to its next stop, then sits still while unloading
   if (E.deploys) { e.deployIn = E.deployEvery; e.stopFor = 0; }
+  if (E.plates) e.plates = E.plates;
   w.enemies.push(e);
 }
 
@@ -1262,6 +1322,12 @@ function deployFrom(w, e, count) {
 }
 
 /* ---------- targeting ---------- */
+
+/** Hurt enough to be running. Read from its health, so there is no state to save. */
+export const isBolting = (e) => {
+  const below = ENEMY_TYPES[e.type].boltsBelow;
+  return !!below && e.hp < e.maxhp * below;
+};
 
 /** Position of an enemy in pixels. */
 export function enemyPos(w, e) {
@@ -1443,6 +1509,10 @@ function damageEnemy(w, e, dmg, s, isSplash = false, src = null) {
   if (isSplash && T.splashResist) dmg *= (1 - T.splashResist);
   if (T.armor) dmg = Math.max(MIN_DAMAGE, dmg - T.armor);
 
+  /* A plate stops one hit whole, then it is gone. A slow or a mark on that hit
+     still lands, or Coil and Sever would be locked out of setting it up. */
+  if (e.plates > 0) { e.plates--; dmg = 0; }
+
   const before = e.hp;
   e.hp -= dmg;
 
@@ -1450,7 +1520,7 @@ function damageEnemy(w, e, dmg, s, isSplash = false, src = null) {
      capped at the target's remaining health so overkill on a nearly-dead Surge
      is worth what it killed and no more. Otherwise a Breaker parked over the
      spawn would level on wasted splash. */
-  if (src) {
+  if (src && dmg > 0) {
     const dealt = Math.max(0, before - Math.max(0, e.hp));
     const rate = (XP_RATE[src.type] ?? 1) * (diffOf(w.difficulty).xp ?? 1)
       * stats(w, src).xpMult;
@@ -1538,6 +1608,7 @@ export function step(w, dt) {
     }
 
     let sp = e.speed;
+    if (isBolting(e)) sp *= ENEMY_TYPES[e.type].boltSpeed;
     if (e.slow > 0) sp *= (1 - (e.slowStrength || 0));
     e.dist += sp * dt;
   }
@@ -1554,8 +1625,12 @@ export function step(w, dt) {
   // instant a shot is allowed: `aim` is what the shell draws the barrel from,
   // so a tower tracks the current leader continuously instead of staying frozen
   // on whatever it last shot at (which may already be dead) until cooldown ends.
+  const jammers = w.enemies.filter(e => ENEMY_TYPES[e.type].jams && e.hp > 0)
+    .map(e => ({ ...enemyPos(w, e), reach: ENEMY_TYPES[e.type].jams }));
   for (const tower of w.towers) {
-    tower.cool = Math.max(0, tower.cool - dt);
+    const c = cellCenter(w.L, tower.c, tower.r);
+    tower.jammed = jammers.some(j => Math.hypot(j.x - c.x, j.y - c.y) <= j.reach);
+    tower.cool = Math.max(0, tower.cool - (tower.jammed ? dt / JAM_SLOW : dt));
     const target = acquire(w, tower);
     tower.aim = target;
     if (target && tower.cool <= 0) {
@@ -1585,7 +1660,7 @@ export function step(w, dt) {
       if (T.deploys) deployFrom(w, e, Math.floor(T.deployCount / 2));
       w.enemies.splice(i, 1);
     } else if (e.dist >= w.pathLen) {
-      w.integrity--;
+      w.integrity -= ENEMY_TYPES[e.type].leak || 1;
       const p = enemyPos(w, e);
       w.fx.leak(p.x, p.y);
       w.enemies.splice(i, 1);
@@ -1593,6 +1668,16 @@ export function step(w, dt) {
   }
 
   if (w.integrity <= 0) { w.integrity = 0; w.over = true; return; }
+
+  // a wave called early pays once it is beaten
+  if (w.early.length) {
+    w.early = w.early.filter(b => {
+      if (!waveBeaten(w, b.wave)) return true;
+      w.components += b.pay;
+      w.fx.early(b.pay, b.wave);
+      return false;
+    });
+  }
 
   // wave clear: everything spawned and nothing left alive
   if (w.waveActive && w.spawnQueue.length === 0 && w.enemies.length === 0) {
@@ -1666,6 +1751,7 @@ export function snapshot(w) {
        banner again on the first frame back. */
     won: w.won,
     wavesCleared: w.wavesCleared,
+    early: w.early.map(b => ({ wave: b.wave, pay: b.pay })),
     towers: w.towers.map(t => ({
       c: t.c, r: t.r, type: t.type, level: t.level, xp: t.xp,
       priority: t.priority, cool: t.cool,
@@ -1674,7 +1760,7 @@ export function snapshot(w) {
       type: e.type, dist: e.dist, hp: e.hp, maxhp: e.maxhp, speed: e.speed, r: e.r,
       slow: e.slow, slowStrength: e.slowStrength, marked: e.marked,
       // the wave it belongs to (the win asks), and a deployer's clock
-      wave: e.wave, deployIn: e.deployIn, stopFor: e.stopFor,
+      wave: e.wave, deployIn: e.deployIn, stopFor: e.stopFor, plates: e.plates,
     })),
     spawnQueue: w.spawnQueue.map(s => ({ type: s.type, at: s.at, wave: s.wave })),
   };
@@ -1713,6 +1799,8 @@ export function hydrate(w, snap) {
   // pre-v30 saves have no count; fall back to the wave number, which is the
   // closest thing they carry and never under-reports a finished run
   w.wavesCleared = snap.wavesCleared ?? Math.max(0, (snap.wave ?? 1) - 1);
+
+  w.early = Array.isArray(snap.early) ? snap.early.map(b => ({ wave: b.wave, pay: b.pay })) : [];
 
   /* `aim` is rebuilt: it points at a live enemy object, and object identity
      cannot survive JSON. Safe to drop because `step` re-acquires every frame.

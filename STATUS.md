@@ -1,6 +1,6 @@
 # STATUS
 
-Last updated: 2026-12-27 (v67 — the field guide)
+Last updated: 2026-12-27 (v68 — Choke Point's later enemies and the early bonus)
 
 ## Read this first
 
@@ -24,6 +24,21 @@ Serve the repo first — the shells use ES modules, so `file://` won't work:
 - **Choke Point** ([games/choke-point/choke-point.html](games/choke-point/choke-point.html)) — playable and complete, and **winnable**: grid tower-defense, four tower classes (node/breaker/coil, plus Sever earned on Medium) that level themselves from combat XP, a persistent per-class armory of six tracks, five circuits and three difficulties all earned by winning, components economy, core integrity, per-tower targeting priority, lossless rotation. Tap or drag to build; tap or drag a built tower to move it.  Verified in a browser (build/economy, wave spawn+clear, kills, leaks→game over, score persistence, transpose rotation + pause, upgrade popup, audio mute), and played on a phone each round — touch build/move and the portrait transpose are the primary path.
 
 **All tests pass** — run them with `node --test games/*/engine.test.js shared/*.test.js` (logic) and `node --test games/*/render-test.mjs games/*/resume-test.mjs shared/*-test.mjs` (shells and cabinets, after `npm install --no-save jsdom canvas`). The counts move every build, so they are in each build's notes rather than here.
+
+## v68 — Choke Point: later enemies, and a bonus for calling early (2026-12-27)
+
+Nothing new used to arrive after wave 10, and an Easy win takes 30.
+
+- **Brick** (wave 14): eight bricks, each stops one hit whole. Quick shots strip it.
+- **Jam** (19): towers near it take 1.8x as long to reload. A Breaker outranges it.
+- **Dash** (24): runs at twice the speed below half health. Finish it, or hold it with a Coil.
+- **Siege** (35, then every fifth wave): slow, very tough, costs the core 5. So Easy never meets it before its win wave.
+- **Calling early**: while a wave is still arriving, the Wave button shows what sending the next one would pay, up to 30% of that wave's bounty. It is paid when that wave is beaten. Auto earns none of it.
+- All four have models, pictures and pages in the field guide.
+
+**Balance, simulated, not played.** A scripted player reached the same wave as in v67 on Medium (41) and Hard (52) circuit 1. Easy's last wave came out a little harder with a weak armory and a little easier with a better one. Calling a wave every 12 seconds, bonus included, lost 3 to 15 waves sooner in all four setups tried, so it is a gamble rather than free money.
+
+**Open:** is Dash fair on the short circuits? Is the Jam's effect on your towers noticeable without reading about it? Is the early bonus big enough to be tempting?
 
 ## v67 — The field guide (2026-12-27)
 

@@ -1,26 +1,36 @@
-# Device test checklist — build v67
+# Device test checklist — build v68
 
 For a real phone, via **https://tiberiousdoom.github.io/Arcade/**. These are the
 questions a desk cannot answer — thumb reach, legibility at real size, frame
 rate, and whether the balance numbers are any good. Every item here was
 reviewed only at a desk, through node-canvas or a desktop browser.
 
-Rewritten 2026-10-13 for v49, updated for v67. The v22 checklist it replaces had sat for 27
+Rewritten 2026-10-13 for v49, updated for v68. The v22 checklist it replaces had sat for 27
 builds; the items it asked about have since been answered in feedback rounds,
 superseded by later builds, or carried forward below. When a section is
 settled, record the outcome in STATUS.md and delete the section.
 
 ---
 
-## 0. First: confirm you're on v67
+## 0. First: confirm you're on v68
 
 The service worker serves cache-first, so a phone keeps running an old build
 until the new worker takes over, and every observation below would then be
 about the wrong code.
 
-- [ ] Open any game's menu and check the bottom line reads **Arcade v67**.
+- [ ] Open any game's menu and check the bottom line reads **Arcade v68**.
 - [ ] If it doesn't: fully close the app, reopen, and reload once more. The
       first load installs the new worker, the second reads from it.
+
+---
+
+## 0a2. Choke Point — later enemies and calling early (v68)
+
+- [ ] **Brick (14)**: can you see the bricks going?
+- [ ] **Jam (19)**: is it clear which towers are jammed, and why?
+- [ ] **Dash (24)**: fair, or does it always get through?
+- [ ] **Siege (35, Medium and Hard)**: enough time to kill it?
+- [ ] **Early bonus**: do you notice the number on the Wave button, and is it worth the risk?
 
 ---
 

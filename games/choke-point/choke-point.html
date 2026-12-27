@@ -95,10 +95,17 @@
   }
   #startWave{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
   #startWave .wv{white-space:nowrap;letter-spacing:.02em}
-  #startWave .nx{display:flex;align-items:center;justify-content:center;gap:2px;height:13px;
+  #startWave .nx{display:flex;align-items:center;justify-content:center;gap:clamp(1px,.3vw,2px);height:13px;max-width:100%;
     padding:0 4px;background:#0b1418;border-radius:3px;pointer-events:none}
-  #startWave .nx i{width:6px;height:6px}
+  /* twelve types at the end of the roster: the cubes give way, not the button */
+  #startWave .nx i{flex:0 1 6px;min-width:3px;height:6px}
   #startWave .nx em{font:700 10px/1 'Chivo Mono',monospace;letter-spacing:0;text-transform:none;white-space:nowrap}
+  /* What calling this wave now would pay. In the corner, so it costs no height
+     and the preview keeps its place. */
+  #startWave{position:relative}
+  #startWave .early{position:absolute;top:-7px;right:-4px;padding:3px 5px;border-radius:8px;background:var(--bone);color:#0b1418;
+    font:700 11px/1 'Chivo Mono',monospace;letter-spacing:0;pointer-events:none}
+  #startWave .early[hidden]{display:none}
   /* An unavailable one is plainly dead rather than dimly similar to a live
      one. */
   #waveRow button:disabled{opacity:.35;box-shadow:none}
@@ -704,6 +711,7 @@ function muzzle(x, y, p, type) {
 const fx = {
   kill(x, y, type) { gfx.burst(x, y, E.ENEMY_TYPES[type].col, 12); audio.hit(); },
   leak(x, y) { gfx.hit(.6); audio.breach(); },
+  early(pay, wave) { sayNote(`Wave ${wave} beaten early +${pay}`); },
   /* Hitscan classes only — Breaker throws a real round now and comes through
      `launch`/`impact` instead. */
   shot(x, y, target, type) {
@@ -809,7 +817,7 @@ controls.append(waveRow);
 const startBtn = document.createElement('button');
 startBtn.id = 'startWave';
 startBtn.type = 'button';
-startBtn.innerHTML = '<span class="wv">Start</span><span class="nx"></span>';
+startBtn.innerHTML = '<span class="wv">Start</span><span class="nx"></span><span class="early" hidden></span>';
 startBtn.addEventListener('click', () => { if (world.running) E.startWave(world); syncPalette(); });
 waveRow.append(startBtn);
 
@@ -923,8 +931,21 @@ function syncPreview() {
     + roster.map(r => `${r.count} ${E.ENEMY_TYPES[r.type].name}`).join(', '));
 }
 
+/** The bonus for calling the next wave while this one is still arriving. */
+let offered = -1;
+function syncEarly() {
+  const pay = world.running ? E.earlyBonus(world) : 0;
+  if (pay === offered) return;
+  offered = pay;
+  const el = startBtn.querySelector('.early');
+  el.hidden = !pay;
+  el.textContent = `+${pay}`;
+  startBtn.title = pay ? `Send it now: ${pay} extra components once you beat it` : '';
+}
+
 function syncPalette() {
   syncPreview();
+  syncEarly();
   /* Selection is sticky, and unaffordable is a *look* rather than a disabled
      button. v26 got this wrong twice over: it disabled the buttons, so you
      could not pick the thing you were saving up for, and then when the money
@@ -1429,6 +1450,7 @@ const pause = makeMenu({
   rows: [
     ['Build', 'Pick a tower, tap a cell.'],
     ['Wave', 'The wave button shows what is coming. Tap to send it. Kills pay components.'],
+    ['Early', 'Send the next wave while this one is still arriving and beat it for the bonus shown on the button.'],
     ['Adjust', 'Tap a tower to retarget, move or sell. Drag to move.'],
   ],
   notes: [
@@ -1512,12 +1534,20 @@ function announceOpened(opened) {
   syncPalette();
   if ($('shop').classList.contains('on')) renderShop();
   const name = (o) => o.kind === 'class' ? E.TOWER_TYPES[o.key].name : TRACK_LABEL[o.key];
-  const note = $('unlockNote');
-  note.textContent = opened.map(name).join(' · ') + ' unlocked';
-  note.classList.add('on');
+  sayNote(opened.map(name).join(' · ') + ' unlocked', true);
   buzz();
-  clearTimeout(announceOpened.t);
-  announceOpened.t = setTimeout(() => note.classList.remove('on'), 2600);
+}
+
+/** One line at the top of the board. An unlock outranks anything else: it is
+ *  said once ever, so a bonus never replaces it while it is up. */
+function sayNote(text, unlock = false) {
+  const note = $('unlockNote');
+  if (!unlock && sayNote.unlock && note.classList.contains('on')) return;
+  sayNote.unlock = unlock;
+  note.textContent = text;
+  note.classList.add('on');
+  clearTimeout(sayNote.t);
+  sayNote.t = setTimeout(() => note.classList.remove('on'), 2600);
 }
 
 function countRun() {
@@ -2108,6 +2138,21 @@ function drawTower(t) {
     ctx.fillStyle = i < level ? col : 'rgba(10,16,18,.6)';
     ctx.beginPath(); ctx.arc(cx + Math.cos(a) * pr, cy + Math.sin(a) * pr, i < level ? 2.3 : 1.5, 0, TAU); ctx.fill();
   }
+
+  // jammed: static crackling round the ball, in the Jam's own colour
+  if (t.jammed) {
+    const tick = reduce ? 0 : Math.floor(performance.now() / 90);
+    ctx.strokeStyle = '#b8afff'; ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * TAU + tick * 1.9;
+      for (let k = 0; k < 5; k++) {
+        const b = a + k * .2, q = r * (k % 2 ? 1.5 : 1.15);
+        ctx[k ? 'lineTo' : 'moveTo'](cx + Math.cos(b) * q, cy + Math.sin(b) * q);
+      }
+    }
+    ctx.stroke();
+  }
 }
 
 function drawEnemy(e, p) {
@@ -2120,6 +2165,14 @@ function drawEnemy(e, p) {
     ctx.strokeStyle = `rgba(95,201,164,${(.16 * (1 - crowdMix)).toFixed(3)})`; ctx.lineWidth = 1;
     ctx.setLineDash([4, 6]);
     ctx.beginPath(); ctx.arc(p.x, p.y, E.HEAL_RADIUS, 0, TAU); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // a Jam's reach: the towers inside it are the ones reloading slowly
+  if (T.jams) {
+    ctx.strokeStyle = 'rgba(157,146,255,.34)'; ctx.lineWidth = 1.4;
+    ctx.setLineDash([2, 6]);
+    ctx.beginPath(); ctx.arc(p.x, p.y, T.jams, 0, TAU); ctx.stroke();
     ctx.setLineDash([]);
   }
 
@@ -2136,8 +2189,14 @@ function drawEnemy(e, p) {
   const half = s / 2;
   const face = (c) => c.rect(p.x - half, p.y - half, s, s);
   const turn = ((Math.round((lanes.get(e)?.a ?? 0) / (Math.PI / 2)) % 4) + 4) % 4;
-  blit(`${e.type}:${turn}:${s}`, half * 2.4, p.x, p.y,
-    g => Art.drawVehicle(g, e.type, 0, 0, s, turn * Math.PI / 2));
+  // running on its boosters: a hot tail, drawn under the machine
+  if (E.isBolting(e)) {
+    const back = turn * Math.PI / 2 + Math.PI, bx = Math.cos(back), by = Math.sin(back);
+    for (let i = 1; i <= 3; i++) glowDot(ctx, p.x + bx * (half + i * 5), p.y + by * (half + i * 5), 7 - i * 1.6, i < 2 ? '#ffd9a0' : '#ff7a4a', .75 - i * .15);
+  }
+  // a Brick's sprite is keyed by how many bricks are left on it
+  blit(`${e.type}:${turn}:${s}${T.plates ? ':' + (e.plates || 0) : ''}`, half * 2.4, p.x, p.y,
+    g => Art.drawVehicle(g, e.type, 0, 0, s, turn * Math.PI / 2, T.plates ? e.plates || 0 : undefined));
   /* Health is brightness. There is no hp bar: a damaged machine's deck goes
      dark, which is legible on a board with thirty of them. The outline keeps
      its colour, or a battered column would all be one type. */

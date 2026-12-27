@@ -11,7 +11,7 @@
    static, versioned by hand, and the whole point is offline play. Stale-while-
    revalidate would spare the version bump but would also serve one stale run
    after every update, which is worse for a game than a manual discipline. */
-const CACHE_VERSION = 'arcade-v67';
+const CACHE_VERSION = 'arcade-v68';
 
 /* Relative URLs, resolved against this file's location — so the app still
    works when served from a subpath (a GitHub Pages project site, say) rather
@@ -72,7 +72,7 @@ const PRECACHE = [
     'std', 'carrier', 'armored', 'volatile', 'shielded', 'regen', 'splitter', 'hardened', 'head',
     'standard', 'standard-2', 'standard-3', 'auto', 'auto-2', 'auto-3', 'rail', 'rail-2', 'rail-3',
     'mortar', 'mortar-2', 'mortar-3', 'ion', 'ion-2', 'ion-3',
-    'surge', 'spark', 'swarm', 'load', 'shell', 'patch', 'phase', 'tank',
+    'surge', 'spark', 'swarm', 'load', 'shell', 'patch', 'phase', 'tank', 'brick', 'jam', 'dash', 'siege',
     'node', 'breaker', 'coil', 'sever', 'mothership', 'lander', 'town',
   ].map(id => `./wiki/img/${id}.webp`),
 ];

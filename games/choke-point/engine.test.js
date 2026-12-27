@@ -1571,6 +1571,77 @@ test('armor never absorbs a hit completely', () => {
   assert.equal(hp0 - e.hp, E.MIN_DAMAGE, 'floored, not zeroed');
 });
 
+test('a brick stops one hit whole, whatever the hit was worth', () => {
+  for (const type of ['node', 'breaker']) {
+    const { w, e } = towerVsType(type, 'brick');
+    e.plates = 2;
+    const fire = () => { w.towers[0].cool = 0; type === 'node' ? E.step(w, 1 / 60) : volley(w); };
+    fire();
+    assert.deepEqual([e.plates, e.hp], [1, 500], `${type}: one brick, no damage`);
+    while (e.plates) fire();
+    const before = e.hp; fire();
+    assert.ok(e.hp < before, `${type}: bare, it takes damage like anything else`);
+  }
+});
+
+test('a Coil can set a Brick up through its bricks', () => {
+  const { w, e } = towerVsType('coil', 'brick');
+  e.plates = 8;
+  E.step(w, 1 / 60);
+  assert.equal(e.hp, 500);
+  assert.ok(e.slow > 0);
+  assert.equal(w.towers[0].xp || 0, 0, 'a stopped hit teaches nothing');
+});
+
+test('a Jam slows the reload of the towers near it, and two are no worse', () => {
+  const shots = (jams, off = 0) => {
+    const { w, e } = towerVsType('node', 'load', 1e6);
+    let n = 0; w.fx.shot = () => n++;
+    for (let i = 0; i < jams; i++) w.enemies.push({ type: 'jam', dist: e.dist + off, hp: 1e6, maxhp: 1e6, speed: 0, r: 14, slow: 0 });
+    for (let i = 0; i < 60 * 30; i++) E.step(w, 1 / 60);
+    return { n, jammed: w.towers[0].jammed };
+  };
+  const free = shots(0), one = shots(1), two = shots(2), far = shots(1, 900);
+  assert.ok(Math.abs(free.n / one.n - E.JAM_SLOW) < 0.1, `${free.n} against ${one.n}`);
+  assert.equal(two.n, one.n);
+  assert.ok(one.jammed && !free.jammed);
+  assert.equal(far.n, free.n, 'out of reach it does nothing');
+  assert.ok(E.ENEMY_TYPES.jam.jams < stats0('breaker').range, 'a Breaker outranges it from level 1');
+});
+
+test('a Dash runs once it is badly hurt, and a Coil still holds it', () => {
+  const T = E.ENEMY_TYPES.dash;
+  const go = (share, slow = 0) => {
+    const w = E.createWorld();
+    const e = { type: 'dash', dist: 50, hp: 100 * share, maxhp: 100, speed: T.speed, r: T.r, slow, slowStrength: 0.4 };
+    w.enemies.push(e); E.step(w, 0.1);
+    return (e.dist - 50) / 0.1;
+  };
+  assert.ok(Math.abs(go(1) - T.speed) < 1e-6);
+  assert.ok(Math.abs(go(T.boltsBelow - 0.05) - T.speed * T.boltSpeed) < 1e-6);
+  assert.ok(Math.abs(go(T.boltsBelow - 0.05, 9) - T.speed * T.boltSpeed * 0.6) < 1e-6);
+});
+
+test('a Siege that gets through costs the core more than one', () => {
+  const w = E.createWorld();
+  w.enemies.push({ type: 'siege', dist: w.pathLen + 1, hp: 9, maxhp: 9, speed: 0, r: 25, slow: 0 });
+  const core = w.integrity;
+  E.step(w, 1 / 60);
+  assert.equal(core - w.integrity, E.ENEMY_TYPES.siege.leak);
+  w.integrity = 2;
+  w.enemies.push({ type: 'siege', dist: w.pathLen + 1, hp: 9, maxhp: 9, speed: 0, r: 25, slow: 0 });
+  E.step(w, 1 / 60);
+  assert.deepEqual([w.integrity, w.over], [0, true], 'and never below nothing');
+});
+
+test('a resumed Brick keeps the bricks it had left', () => {
+  const { w, e } = towerVsType('node', 'brick');
+  e.plates = 3;
+  const r = E.createWorld();
+  assert.ok(E.hydrate(r, JSON.parse(JSON.stringify(E.snapshot(w)))));
+  assert.equal(r.enemies[0].plates, 3);
+});
+
 test('splash resistance makes area damage the wrong tool', () => {
   // two enemies together: the direct target takes full damage either way, but
   // the collateral hit is what Phase shrugs off
@@ -1979,13 +2050,93 @@ test('waves stop growing and get tougher instead', () => {
   const size = (n) => E.wavePlan(n).reduce((a, g) => a + g.count, 0);
   const cap = E.WAVE_SIZE_CAP;
   assert.ok(size(cap) > size(cap - 1), 'still growing up to the cap');
-  assert.equal(size(cap + 1), size(cap), 'and not past it');
-  assert.equal(size(59), size(cap));
+  for (let n = cap + 1; n < 60; n++) {
+    if (!E.isSurgeWave(n)) assert.ok(size(n) <= size(cap) && size(n) > size(cap) * 0.85, `wave ${n} sends ${size(n)}`);
+  }
   // the cap must not switch off surges, which are read from the real wave number
   assert.ok(size(40) > size(39), 'wave 40 is still a surge');
   for (const d of E.DIFFICULTY_KEYS) {
     assert.ok(E.hpScale(29, d) / E.hpScale(19, d) > E.hpScale(19, d) / E.hpScale(14, d) * 0.8,
       `${d}: health has to carry the climb the count no longer does`);
+  }
+});
+
+test('the later enemies take places in a wave rather than adding to it', () => {
+  // what changes past wave 14 is the question asked, not the weight of the wave
+  const weigh = (n, k) => E.wavePlan(n).reduce((a, g) => a + g.count * E.ENEMY_TYPES[g.type][k], 0);
+  for (const k of ['hp', 'bounty']) for (let n = E.WAVE_SIZE_CAP + 1; n < 60; n++) {
+    const like = E.isSurgeWave(n) ? 20 : E.WAVE_SIZE_CAP;
+    const ratio = weigh(n, k) / weigh(like, k);
+    assert.ok(ratio > 0.88 && ratio < 1.08, `wave ${n} carries ${ratio.toFixed(2)}x the ${k} of wave ${like}`);
+  }
+  for (let n = 1; n < 60; n++) for (const g of E.wavePlan(n)) assert.ok(Number.isInteger(g.count) && g.count > 0, `wave ${n} ${g.type}`);
+});
+
+test('a new enemy still arrives late in a run, on every difficulty', () => {
+  const late = ['brick', 'jam', 'dash', 'siege'];
+  for (const t of late) {
+    assert.equal(E.waveRoster(E.ENEMY_UNLOCK[t]).find(r => r.type === t)?.isNew, true, t);
+    assert.ok(!E.isSurgeWave(E.ENEMY_UNLOCK[t]), `${t} is met on an ordinary wave first`);
+  }
+  assert.ok(E.ENEMY_UNLOCK.dash < E.winWave('easy') && E.ENEMY_UNLOCK.siege < E.winWave('medium'));
+  for (let n = 1; n <= 60; n++) assert.ok((E.waveRoster(n).find(r => r.type === 'siege')?.count ?? 0) <= 1, 'one Siege at a time');
+});
+
+/* ---------- calling a wave early ---------- */
+
+/** A run on `wave` with a share of it still queued and nothing on the road. */
+function arriving(wave = 5) {
+  const w = richWorld();
+  w.wave = wave - 1; E.startWave(w);
+  return w;
+}
+
+test('calling early is offered only while the wave is still arriving', () => {
+  const w = E.createWorld();
+  assert.equal(E.earlyBonus(w), 0, 'nothing before the first wave');
+  const v = arriving();
+  const full = E.earlyBonus(v);
+  assert.ok(full > 0);
+  v.spawnQueue = v.spawnQueue.slice(Math.floor(v.spawnQueue.length / 2));
+  const half = E.earlyBonus(v);
+  assert.ok(half > 0 && half < full, 'later is worth less');
+  v.spawnQueue = [];
+  v.enemies.push({ type: 'load', dist: 10, hp: 99, maxhp: 99, speed: 0, r: 19, slow: 0, wave: 5 });
+  assert.equal(E.earlyBonus(v), 0, 'stragglers pay nothing, so Auto earns nothing');
+});
+
+test('the early bonus is paid when the called wave is beaten, and once', () => {
+  const w = arriving(5), pay = E.earlyBonus(w), paid = [];
+  w.fx.early = (p, n) => paid.push([p, n]);
+  const purse = w.components;
+  E.startWave(w);
+  assert.equal(w.components, purse, 'nothing for pressing the button');
+  E.step(w, 1 / 60);
+  assert.deepEqual(paid, [], 'nor while it is still coming');
+  w.spawnQueue = []; w.enemies = [];
+  E.step(w, 1 / 60); E.step(w, 1 / 60);
+  assert.deepEqual(paid, [[pay, 6]]);
+  assert.equal(w.components, purse + pay);
+});
+
+test('what is owed survives a save, and dies with the run', () => {
+  const w = arriving(5);
+  E.startWave(w);
+  const owed = w.early.map(b => ({ ...b }));
+  assert.equal(owed.length, 1);
+  const r = E.createWorld();
+  assert.ok(E.hydrate(r, JSON.parse(JSON.stringify(E.snapshot(w)))));
+  assert.deepEqual(r.early, owed);
+  const old = JSON.parse(JSON.stringify(E.snapshot(w))); delete old.early;
+  assert.ok(E.hydrate(r, old) && r.early.length === 0, 'a save from before the bonus');
+  E.resetGame(w);
+  assert.deepEqual(w.early, []);
+});
+
+test('the bonus is a tip, not a second income', () => {
+  for (let n = 1; n < 60; n++) {
+    const worth = E.wavePlan(n + 1).reduce((a, g) => a + g.count * E.ENEMY_TYPES[g.type].bounty, 0);
+    assert.ok(E.earlyBonus(arriving(n)) <= worth * E.EARLY_SHARE, `wave ${n}`);
   }
 });
 
