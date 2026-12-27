@@ -926,6 +926,19 @@ test('the shop sells both kits once they open, and the numbers follow the one fi
   assert.deepEqual(g.errors, []);
 });
 
+/* A cancelled touch never becomes a click. jsdom does not make that link, so
+   this asks the question directly: is the touch left alone on a control? */
+test('a touch on a picture inside a button is not cancelled; one on the board is', async () => {
+  const g = await bootAndStart(SHELL);
+  const { world, window: w } = g, doc = w.document;
+  const kept = (el) => el.dispatchEvent(new w.Event('touchend', { bubbles: true, cancelable: true }));
+  assert.equal(kept(doc.getElementById('cv')), false, 'the board: quick taps must not zoom');
+  world.shopOpen = true; g.frame(1000);
+  const picture = doc.querySelector('.empCard canvas');
+  assert.ok(picture);
+  assert.equal(kept(picture), true, 'the gun on its card opens the gun');
+});
+
 test('every kit has its own drawing, and fires on a real board', async () => {
   const Art = await import('./art.js');
   const g = await bootAndStart(SHELL, { layers: true });

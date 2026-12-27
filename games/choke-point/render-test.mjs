@@ -955,6 +955,15 @@ test('a tower with a kit waiting offers both in its popup, and taking one is fin
   assert.deepEqual(g.errors, []);
 });
 
+test('a touch on a picture inside a button is not cancelled', async () => {
+  const g = await bootAndStart(SHELL, seasoned());
+  const w = g.window, doc = w.document;
+  g.frame(1000);
+  const pictures = [...doc.querySelectorAll('button canvas')];
+  assert.ok(pictures.length >= 4, 'the tower keys carry pictures');
+  for (const el of pictures) assert.equal(el.dispatchEvent(new w.Event('touchend', { bubbles: true, cancelable: true })), true, el.parentElement.className || el.parentElement.id);
+});
+
 test('every kit has its own drawing, and fights on a real board', async () => {
   const Art = await import('./art.js');
   const g = await bootAndStart(SHELL, { ...swept(), layers: true });

@@ -54,10 +54,11 @@ export function guardTaps() {
   /* Two quick taps on a board must not zoom the page. theme.css asks for that
      with touch-action, which iOS has not always honoured; cancelling the
      touch's default action is the older, surer way. Only on the board itself:
-     no game uses `click` there, and a button's click would be lost with it. */
+     no game uses `click` there. A picture inside a button is a canvas too, and
+     cancelling its touch loses the button's click, so controls are left alone. */
   addEventListener('touchend', (e) => {
     const el = e.target;
-    if (e.cancelable && el && (el.tagName === 'CANVAS' || el.id === 'stage')) e.preventDefault();
+    if (e.cancelable && el && !targetOf(el) && (el.tagName === 'CANVAS' || el.id === 'stage')) e.preventDefault();
   }, { capture: true, passive: false });
 
   /* `capture: true` throughout: this has to run before the shells' own
