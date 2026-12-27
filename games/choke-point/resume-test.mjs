@@ -37,7 +37,7 @@ async function playAWhile(g, frames = 260) {
 }
 
 test('backgrounding the app writes a save, and it survives a reload', async () => {
-  const first = await bootAndStart(SHELL);
+  const first = await bootAndStart(SHELL, { layers: true });
   assert.deepEqual(first.errors, [], 'boot threw');
   await playAWhile(first);
   const before = {
@@ -57,7 +57,7 @@ test('backgrounding the app writes a save, and it survives a reload', async () =
   assert.ok(parsed.label.includes('Wave'), `label reads "${parsed.label}"`);
 
   // a fresh boot with that storage carried over is what a reload looks like
-  const second = await bootAndStart(SHELL, { storage: { 'arcade:run:choke-point': stored } });
+  const second = await bootAndStart(SHELL, { layers: true, storage: { 'arcade:run:choke-point': stored } });
   assert.deepEqual(second.errors, [], 'second boot threw');
   assert.equal(second.world.wave, before.wave, 'wave came back');
   assert.equal(second.world.score, before.score, 'score came back');
@@ -66,7 +66,7 @@ test('backgrounding the app writes a save, and it survives a reload', async () =
 });
 
 test('a finished run leaves nothing to resume', async () => {
-  const g = await bootAndStart(SHELL);
+  const g = await bootAndStart(SHELL, { layers: true });
   await playAWhile(g, 60);
   g.world.integrity = 0;
   g.world.over = true;
@@ -83,14 +83,14 @@ test('a save from another build is discarded rather than restored', async () => 
     build: 'v0-ancient', at: Date.now(), label: 'Wave 9 · 5000',
     snap: { routeIndex: 0, towers: [], enemies: [], wave: 9, score: 5000 },
   });
-  const g = await bootAndStart(SHELL, { storage: { 'arcade:run:choke-point': stale } });
+  const g = await bootAndStart(SHELL, { layers: true, storage: { 'arcade:run:choke-point': stale } });
   assert.deepEqual(g.errors, [], 'boot threw on a stale save');
   assert.equal(g.world.wave, 0, 'started fresh instead of restoring across builds');
   assert.equal(g.window.localStorage.getItem('arcade:run:choke-point'), null, 'and cleared it');
 });
 
 test('a corrupt save does not stop the game loading', async () => {
-  const g = await bootAndStart(SHELL, { storage: { 'arcade:run:choke-point': '{ not json' } });
+  const g = await bootAndStart(SHELL, { layers: true, storage: { 'arcade:run:choke-point': '{ not json' } });
   assert.deepEqual(g.errors, [], 'boot threw on a corrupt save');
   assert.ok(g.world, 'the game still came up');
   assert.equal(g.world.wave, 0, 'as a fresh run');
@@ -108,14 +108,14 @@ test('backing out of the resume banner does not destroy the saved run', async ()
     Object.defineProperty(doc, 'hidden', { value: true, configurable: true });
     doc.dispatchEvent(new g.window.Event('visibilitychange', { bubbles: true }));
   };
-  const first = await bootAndStart(SHELL);
+  const first = await bootAndStart(SHELL, { layers: true });
   await playAWhile(first);
   background(first);
   const stored = first.window.localStorage.getItem('arcade:run:choke-point');
   assert.ok(stored, 'there is a run to come back to');
 
   // open the game again and *do not* press Continue — just leave
-  const second = bootGame(SHELL, { storage: { ['arcade:run:choke-point']: stored } });
+  const second = bootGame(SHELL, { layers: true, storage: { ['arcade:run:choke-point']: stored } });
   await wait(300);
   assert.deepEqual(second.errors, [], 'the second visit threw');
   background(second);
@@ -124,18 +124,18 @@ test('backing out of the resume banner does not destroy the saved run', async ()
     'the save survived being looked at and walked away from');
 
   // and it is still resumable on the third visit, which is the actual complaint
-  const third = await bootAndStart(SHELL, { storage: { ['arcade:run:choke-point']: stored } });
+  const third = await bootAndStart(SHELL, { layers: true, storage: { ['arcade:run:choke-point']: stored } });
   assert.deepEqual(third.errors, [], 'the third visit threw');
   assert.ok(third.world.wave >= 1);
 });
 
 test('picking a circuit withdraws the resume offer', async () => {
-  const first = await bootAndStart(SHELL);
+  const first = await bootAndStart(SHELL, { layers: true });
   await playAWhile(first, 60);
   first.world.score = 7777;
   first.window.dispatchEvent(new first.window.Event('pagehide'));
   const KEY = 'arcade:run:choke-point';
-  const g = bootGame(SHELL, { storage: {
+  const g = bootGame(SHELL, { layers: true, storage: {
     [KEY]: first.window.localStorage.getItem(KEY),
     'arcade:choke-point:progress': JSON.stringify({ wins: { easy: [0] }, best: 20, runs: 5 }),
   } });
@@ -152,7 +152,7 @@ test('picking a circuit withdraws the resume offer', async () => {
 });
 
 test('Space does not start waves behind the menu', async () => {
-  const g = await bootAndStart(SHELL);
+  const g = await bootAndStart(SHELL, { layers: true });
   const press = () => g.window.dispatchEvent(new g.window.KeyboardEvent('keydown', { code: 'Space' }));
   g.window.document.getElementById('menuBtn').click();
   press();

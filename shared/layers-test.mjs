@@ -44,6 +44,24 @@ for (const [game, size, layers = 1] of [['airburst', '600x1100'], ['shield-wall'
   });
 }
 
+test('a crowded Choke Point board blits its machines rather than redrawing them', async () => {
+  const g = await boot('choke-point');
+  const { world, E } = g;
+  world.components = 1e6;
+  for (let r = 0; r < 12; r++) for (let c = 0; c < 8; c++) if (world.towers.length < 20) E.buildTower(world, c, r, 'node');
+  world.enemies = Array.from({ length: 120 }, (_, i) => ({ type: 'surge', dist: 30 + i * 12, hp: 1e6, maxhp: 1e6, speed: 0, r: 12, slow: 0 }));
+  const t = run(g, 5);
+  let made = 0;
+  const create = g.window.document.createElement.bind(g.window.document);
+  g.window.document.createElement = (n) => { if (n === 'canvas') made++; return create(n); };
+  reset(g);
+  run(g, 1, t);
+  const total = Object.values(g.stamps).reduce((a, b) => a + b, 0);
+  assert.ok(total >= 120 + 20 * 3, `every machine is a blit (${total})`);
+  assert.equal(made, 0, 'and a settled board builds no new sprites');
+  assert.deepEqual(g.errors, []);
+});
+
 /* Invader sprites are 44px square (INV_PAD 22). */
 test('a new Shield Wall formation warps in, then all of it is there', async () => {
   const g = await boot('shield-wall');

@@ -1,24 +1,24 @@
-# Device test checklist — build v63
+# Device test checklist — build v64
 
 For a real phone, via **https://tiberiousdoom.github.io/Arcade/**. These are the
 questions a desk cannot answer — thumb reach, legibility at real size, frame
 rate, and whether the balance numbers are any good. Every item here was
 reviewed only at a desk, through node-canvas or a desktop browser.
 
-Rewritten 2026-10-13 for v49, updated for v63. The v22 checklist it replaces had sat for 27
+Rewritten 2026-10-13 for v49, updated for v64. The v22 checklist it replaces had sat for 27
 builds; the items it asked about have since been answered in feedback rounds,
 superseded by later builds, or carried forward below. When a section is
 settled, record the outcome in STATUS.md and delete the section.
 
 ---
 
-## 0. First: confirm you're on v63
+## 0. First: confirm you're on v64
 
 The service worker serves cache-first, so a phone keeps running an old build
 until the new worker takes over, and every observation below would then be
 about the wrong code.
 
-- [ ] Open any game's menu and check the bottom line reads **Arcade v63**.
+- [ ] Open any game's menu and check the bottom line reads **Arcade v64**.
 - [ ] If it doesn't: fully close the app, reopen, and reload once more. The
       first load installs the new worker, the second reads from it.
 
@@ -26,8 +26,6 @@ about the wrong code.
 
 ## 0b. The v59 visual pass
 
-- [ ] Choke Point, a late wave with many towers: still smooth?
-- [ ] Choke Point: does it read as ground? Can you still tell where you may build?
 - [ ] Airburst, Shield Wall, Hull Breach: does the scenery ever hide a warhead, bomb or ball?
 - [ ] Airburst: do the cities read as cities worth defending?
 - [ ] Cabinets: are locked cards readable, and is the moving art welcome or distracting?
@@ -122,7 +120,7 @@ was judged at a desk and on the art bench only.
 - [ ] **Resume**: background it mid-wave, reopen, Continue — same invaders,
       same bunker damage?
 
-## 3d. Bulkhead — first play (v61, updated for v63)
+## 3d. Bulkhead — first play (v61, updated for v64)
 
 Opens at Shield Wall wave 5 held (the direct link works regardless).
 
@@ -152,6 +150,14 @@ Best judged as a new player: clear the site data for the Pages URL first
       answer in time, or like too little time to learn it?
 - [ ] On the **second run**, Range and Splash are in the armory.
 - [ ] On your own phone without clearing anything: nothing you had is locked.
+
+## 3c. Choke Point: the new look (v64)
+
+- [ ] A late wave with many towers: still smooth? Does the phone get warm?
+- [ ] Can you tell the four towers apart at a glance? And the eight vehicles?
+- [ ] Does a badly damaged vehicle still say what it is?
+- [ ] Circuit 1's bridge: is it clear who goes under and who goes over?
+- [ ] On each of the five circuits, is it plain where you may build?
 
 ## 4. Choke Point: the new pacing (v63)
 

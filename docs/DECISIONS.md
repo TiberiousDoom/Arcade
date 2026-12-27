@@ -2248,3 +2248,11 @@ Measured with a simulated player before changing anything: with Breaker in the m
 - **Coil was left alone, Sever was not.** Under the new curve, Medium defences with Coil won and those without lost around wave 40. Sever changed nothing until its range, splash and price moved.
 - **Hard still opens poorer than Medium.** Raising Hard alone broke the ladder test, which was right; Medium rose too.
 - **The preview lives in the Start button.** A row of its own would come out of the board.
+
+## 2026-12-27 — Choke Point's machines are drawn once, at twice the resolution
+
+- **Real equipment, on the same two shapes.** The owner asked for ships and guns that look like real equipment while staying cubes and spheres. Vehicles are cubes with treads, hatches and plates; emplacements are spheres on a bolted pad.
+- **The art is its own module** (`games/choke-point/art.js`). It is over 300 lines of pure drawing, and the shell was already the longest file here.
+- **Everything is a cached sprite.** The glowing outlines were expensive enough that a crowd switched to flat squares. A sprite is one blit, so there is nothing to switch and the art no longer changes mid-wave.
+- **Two backing pixels per board unit.** At one, a Surge is 23 pixels wide and its detail smears when a phone stretches it.
+- **Side by side is drawing only.** Enemies still move along one line in the engine, so aim, range and splash are unchanged; the picture is at most a fifth of a cell from the truth.
