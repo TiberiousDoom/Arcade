@@ -95,13 +95,13 @@
     box-shadow:var(--key-down);font-weight:700;
     transform:translateY(1px);
   }
-  #startWave{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+  #startWave{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
   #startWave .wv{white-space:nowrap;letter-spacing:.02em}
-  #startWave .nx{display:flex;align-items:center;justify-content:center;gap:clamp(1px,.3vw,2px);height:13px;max-width:100%;
-    padding:0 4px;background:var(--well);box-shadow:var(--sunk);border-radius:3px;pointer-events:none}
-  /* twelve types at the end of the roster: the cubes give way, not the button */
-  #startWave .nx i{flex:0 1 6px;min-width:3px;height:6px}
-  #startWave .nx em{font:700 10px/1 'Chivo Mono',monospace;letter-spacing:0;text-transform:none;white-space:nowrap}
+  #startWave .nx{display:flex;align-items:center;justify-content:center;gap:2px;height:22px;max-width:100%;
+    padding:0 3px;background:var(--well);box-shadow:var(--sunk);border-radius:4px;pointer-events:none}
+  /* on the narrowest phones the pictures give way, not the button */
+  #startWave .nx canvas{flex:0 1 20px;min-width:0;width:20px;height:auto;aspect-ratio:1}
+  #startWave .nx em{color:var(--bone);font:700 10px/1 'Chivo Mono',monospace;letter-spacing:0;text-transform:none;white-space:nowrap}
   /* What calling this wave now would pay. In the corner, so it costs no height
      and the preview keeps its place. */
   #startWave{position:relative}
@@ -118,7 +118,7 @@
      than the `#waveRow button` rule above (id beats id, but id+element beats
      id alone), so it would silently lose and every button would come out the
      same width. */
-  #waveRow #startWave{flex:2.5 1 0;padding:8px 2px}
+  #waveRow #startWave{flex:2.5 1 0;padding:6px 2px}
   #waveRow #rushWave{flex:2 1 0}
   /* The icon buttons carry a glyph rather than a word, so they need the size a
      glyph needs — at 16px the continuous and armory marks were small enough to
@@ -936,9 +936,20 @@ shopBtn.setAttribute('aria-label', 'Purchase upgrades');
 shopBtn.addEventListener('click', () => openShop());
 waveRow.append(shopBtn);
 
-/* The Start button says what it will send: a cube per enemy type in that type's
-   own colour, or the name of one you have not met. It lives in the button
-   because a row of its own would come off the board's height. */
+/* The Start button says what to be ready for: a picture of the three most
+   dangerous types in the wave, or the name of one you have not met. It lives in
+   the button because a row of its own would come off the board's height. It was
+   a coloured square per type until v69, which was twelve squares nobody could
+   read. All drawn once, here, so no wave pays for it. */
+const enemyIcons = Object.fromEntries(E.ENEMY_KEYS.map(type => {
+  const cv = document.createElement('canvas'), n = 96;
+  cv.width = cv.height = n;
+  cv.dataset.enemy = type;
+  const g = cv.getContext('2d');
+  // up and left of centre, to leave room for the side and shadow
+  if (g) Art.drawVehicle(g, type, n * .47, n * .45, n * .74, 0);
+  return [type, cv];
+}));
 let previewed = -1;
 function syncPreview() {
   const n = world.wave + 1;
@@ -946,9 +957,9 @@ function syncPreview() {
   previewed = n;
   const roster = E.waveRoster(n), fresh = roster.find(r => r.isNew && n > 1);
   startBtn.querySelector('.wv').textContent = n === 1 ? 'Start' : (E.isSurgeWave(n) ? 'Surge ' : 'Wave ') + n;
-  startBtn.querySelector('.nx').innerHTML = fresh
-    ? `<em style="color:${E.ENEMY_TYPES[fresh.type].col}">New: ${E.ENEMY_TYPES[fresh.type].name}</em>`
-    : roster.map(r => `<i style="background:${E.ENEMY_TYPES[r.type].col}"></i>`).join('');
+  const nx = startBtn.querySelector('.nx');
+  if (fresh) nx.innerHTML = `<em>New: ${E.ENEMY_TYPES[fresh.type].name}</em>`;
+  else nx.replaceChildren(...E.waveThreats(n).map(t => enemyIcons[t]));
   startBtn.setAttribute('aria-label', `Start wave ${n}: `
     + roster.map(r => `${r.count} ${E.ENEMY_TYPES[r.type].name}`).join(', '));
 }
@@ -1471,6 +1482,7 @@ const pause = makeMenu({
   rows: [
     ['Build', 'Pick a tower, tap a cell.'],
     ['Wave', 'The wave button shows what is coming. Tap to send it. Kills pay components.'],
+    ['Next', 'The Wave button pictures the most dangerous enemies on the way, worst first.'],
     ['Early', 'Send the next wave while this one is still arriving and beat it for the bonus shown on the button.'],
     ['Adjust', 'Tap a tower to retarget, move or sell. Drag to move.'],
   ],

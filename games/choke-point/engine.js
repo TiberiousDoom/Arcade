@@ -1000,6 +1000,17 @@ export function waveRoster(wave) {
   }));
 }
 
+/** Worst first: what a player most needs to be ready for. A judgement, not a
+ *  sum — a Jam has little health and still outranks a Tank, because it weakens
+ *  every tower it passes. */
+export const DANGER = ['siege', 'jam', 'dash', 'tank', 'brick', 'phase', 'shell', 'patch', 'load', 'swarm', 'spark', 'surge'];
+
+/** The most dangerous types a wave sends, worst first. */
+export function waveThreats(wave, most = 3) {
+  const sent = new Set(waveRoster(wave).map(r => r.type));
+  return DANGER.filter(t => sent.has(t)).slice(0, most);
+}
+
 /** How far into a group the next one starts. Groups used to run strictly end
  *  to end with a breath between, so a wave was a sequence of single-type
  *  problems solved one at a time — the Sparks were gone before the Loads

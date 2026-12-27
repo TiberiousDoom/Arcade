@@ -200,8 +200,8 @@ Best judged as a new player: clear the site data for the Pages URL first
       take you, and did you use the 2x and 4x buttons?
 - [ ] After wave 20, does it feel dangerous, unfair, or still too easy?
 - [ ] Circuits 3 to 5 start with 60 more components. Is the opening still a wall?
-- [ ] The wave button shows a cube per enemy type, or "New:" and a name. Can you
-      read it at a glance? Does anything spill off it once +5 is there?
+- [ ] The wave button pictures the three most dangerous enemies coming, or "New:" and a
+      name. Can you tell which they are? Does anything spill off it once +5 is there?
 - [ ] Sever costs less, reaches further and marks a wider area. Do you buy it?
 
 ## 5. The whole app

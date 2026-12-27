@@ -33,6 +33,7 @@ The games had steel, bolts and paint; everything round them was flat outlines.
 - **The start panel is a small plate**, so the scene shows behind it. It used to be 90% black over the new art.
 - **Cabinet cards show a real scene from the game** instead of a line drawing. The drawings moved a little; the pictures do not.
 - **Choke Point's tower keys carry a picture of the tower.** Auto and the armory have drawn icons rather than font symbols, which differ per phone.
+- **The Wave button pictures the three most dangerous enemies coming**, worst first. It was a coloured square per type, and the player had to ask what they were. From wave 24 most waves send the same mix, so the pictures change little there.
 - **Field guide and all shops, menus and pickers** match. Small grey text is lighter everywhere.
 - **No board got smaller**, measured at 390x844, 375x667, 360x800 and 320x568 with notch space. Choke Point's grew up to 5%.
 

@@ -56,6 +56,22 @@ test('each Choke Point tower key carries a drawing of its own tower', async () =
   }
 });
 
+test('the wave button pictures are drawn, and all different', async () => {
+  const g = await boot('choke-point');
+  const seen = new Map();
+  for (const n of [2, 5, 11, 15, 25, 40]) {
+    g.world.wave = n; run(g, 1, 1000 + n * 20);
+    for (const cv of g.window.document.querySelectorAll('#startWave .nx canvas')) {
+      const px = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+      assert.ok(px.some((v, i) => i % 4 === 3 && v > 200), `${cv.dataset.enemy} is blank`);
+      seen.set(cv.dataset.enemy, Buffer.from(px).toString('base64'));
+    }
+  }
+  assert.ok(seen.size >= 5, [...seen.keys()].join());
+  assert.equal(new Set(seen.values()).size, seen.size);
+  assert.deepEqual(g.errors, []);
+});
+
 test('a crowded Choke Point board blits its machines rather than redrawing them', async () => {
   const g = await boot('choke-point');
   const { world, E } = g;
