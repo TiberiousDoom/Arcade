@@ -1791,24 +1791,22 @@ test('field stores open at wave 5, are affordable by then, and start a run with 
   assert.equal(E.sanitizeResearch({ stores: 99 }).stores, E.STORES_RP.length);
 });
 
-test('the first gun rung is the one you already have, at wave 10', () => {
-  assert.equal(E.RESEARCH_UNLOCK.standard, 10);
-  const w = E.createWorld();
-  w.research.best = 10;
-  w.research.points = 1e6;
-  assert.equal(E.researchOpen(w), true);
-  assert.equal(E.researchMark(w, 'standard'), true, 'its marks are buyable');
-  assert.equal(E.researchGun(w, 'auto'), false, 'and nothing above it is');
-});
-
-test('a category opens every ten waves, and none share a rung', () => {
+test('a new gun every ten waves from 10, with the boosts between them', () => {
   const { stores, ...ladder } = E.RESEARCH_UNLOCK;    // the early extra, below the ladder
+  const guns = E.GUN_KEYS.filter(t => t !== 'standard');
+  assert.deepEqual(guns.map(t => ladder[t]), [10, 20, 30, 40]);
   const waves = Object.values(ladder).sort((a, b) => a - b);
   assert.ok(stores < waves[0]);
   assert.equal(new Set(waves).size, waves.length, 'one category per rung');
-  waves.forEach((wv, i) => {
-    assert.equal(wv, 10 + i * 10, `rung ${i} is ten waves past the one before`);
-  });
+  waves.forEach((wv, i) => assert.equal(wv, 10 + i * 5));
+});
+
+test('a first run that reaches a gun has earned the points to learn it', () => {
+  const w = E.createWorld();
+  w.research.best = 10;
+  w.research.points = E.researchEarned({ wave: 10 });
+  assert.equal(E.researchMark(w, 'standard'), false, 'the boosts come after it');
+  assert.equal(E.researchGun(w, 'auto'), true);
 });
 
 test('each category is refused until its own wave, then goes through', () => {

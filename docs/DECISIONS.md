@@ -2302,3 +2302,8 @@ From wave 28 every column was the same 78 craft in the same order, so nothing ab
 - **Shading is in `box-shadow`, never `background`.** Dozens of local rules set a background colour, and each would have wiped out a gradient.
 - **Cards are photographs of the games**, taken by a tool, so they can be retaken when the art changes. A drawing of the old look was the first thing a player saw. The price is that they no longer move.
 - **The classics keep their own art.** The makeover is the frame. Redrawing five games is a separate decision.
+
+## 2026-12-27 — A new gun every ten waves
+
+- **Guns take the tens, boosts take the fives.** The last gun was at wave 70 and half the rungs were +5% boosts, so points piled up with nothing new to buy.
+- **The Autocannon comes before the standard cannon's marks.** v44 opened on the gun the player already had, to explain what research is. Field stores do that job now, and a new gun is the better first reward.

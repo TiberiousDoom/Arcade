@@ -1430,7 +1430,7 @@ function renderRetrofit(gun) {
 /** A card that is not open yet: what it is, and the wave that opens it.
  *
  *  Shown rather than hidden, deliberately. A locked rung tells a player what
- *  the next fifty waves are *for*, which is the whole reason the ladder exists;
+ *  the next waves are *for*, which is the whole reason the ladder exists;
  *  hiding them would make research look finished long before it is. */
 function lockedCard(title, wave, note) {
   const el = document.createElement('div');
@@ -1572,12 +1572,10 @@ function depthCards(host) {
 
 /* The research screen, in ladder order.
  *
- *  Since v44 research is a rung every ten waves (`RESEARCH_UNLOCK`), so the
+ *  Research is a ladder (`RESEARCH_UNLOCK`: a gun every ten waves), so the
  *  screen is ordered by *when a category opens* rather than by what kind of
  *  thing it is — which makes the list itself the progression: everything above
- *  where you are is spendable, everything below names the wave that opens it.
- *  It opens on the standard cannon, the gun you already own, because a first
- *  rung you already understand is what explains what research is. */
+ *  where you are is spendable, everything below names the wave that opens it. */
 function renderBattery() {
   const host = $('battery');
   host.innerHTML = '';

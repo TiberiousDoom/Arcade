@@ -794,11 +794,11 @@ export function experience(w) {
    It is a ladder now, measured in the same currency as the branch ramp —
    `experience(w)`, the best wave *ever* reached, carried in `research.best`.
    Field stores at wave 5, small and cheap, so a short first run has something
-   to buy; then a category every ten waves from 10. The first of those is the
-   standard cannon, deliberately: it is the gun every run
-   starts with and therefore the one whose marks are worth the most, and
-   opening with a thing the player already owns explains what research *is*
-   before it starts offering things they have never seen.
+   to buy; then **a gun every ten waves from 10**, and the boosts on the fives
+   between them. Until v70 the boosts had half the tens and the last gun was at
+   wave 70, so a player could hold points for thirty waves with nothing new to
+   spend them on. A gun changes what a run can do and is what a player looks
+   forward to; a boost only changes by how much.
 
    The gate is on the best wave, not the current one, so a veteran starting a
    new run has everything they have earned in the first shop and never re-earns
@@ -806,13 +806,13 @@ export function experience(w) {
    (`stores`, `converge`, `depth`). */
 export const RESEARCH_UNLOCK = {
   stores: 5,
-  standard: 10,
-  auto: 20,
-  converge: 30,
-  rail: 40,
-  depth: 50,
-  mortar: 60,
-  ion: 70,
+  auto: 10,
+  standard: 15,
+  rail: 20,
+  converge: 25,
+  mortar: 30,
+  depth: 35,
+  ion: 40,
 };
 
 /** The wave the whole research screen opens on — the earliest rung. */

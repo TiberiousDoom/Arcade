@@ -1,24 +1,24 @@
-# Device test checklist — build v69
+# Device test checklist — build v70
 
 For a real phone, via **https://tiberiousdoom.github.io/Arcade/**. These are the
 questions a desk cannot answer — thumb reach, legibility at real size, frame
 rate, and whether the balance numbers are any good. Every item here was
 reviewed only at a desk, through node-canvas or a desktop browser.
 
-Rewritten 2026-10-13 for v49, updated for v69. The v22 checklist it replaces had sat for 27
+Rewritten 2026-10-13 for v49, updated for v70. The v22 checklist it replaces had sat for 27
 builds; the items it asked about have since been answered in feedback rounds,
 superseded by later builds, or carried forward below. When a section is
 settled, record the outcome in STATUS.md and delete the section.
 
 ---
 
-## 0. First: confirm you're on v69
+## 0. First: confirm you're on v70
 
 The service worker serves cache-first, so a phone keeps running an old build
 until the new worker takes over, and every observation below would then be
 about the wrong code.
 
-- [ ] Open any game's menu and check the bottom line reads **Arcade v69**.
+- [ ] Open any game's menu and check the bottom line reads **Arcade v70**.
 - [ ] If it doesn't: fully close the app, reopen, and reload once more. The
       first load installs the new worker, the second reads from it.
 
@@ -90,8 +90,8 @@ Nobody has reported from these waves on glass.
 
 - [ ] **The swarm escort** starts at wave 30 and is at full density at 60
       (`SWARM_WAVE`, `SWARM_MAX`, `SWARM_HP_EVERY`). Is 30 the right start?
-- [ ] **The research ladder**, a rung every ten waves up to Ion at 70. Do the
-      rungs land in the right order, and is 70 too far out to matter?
+- [ ] **The research ladder**, a new gun at 10, 20, 30 and 40 since v70. Do
+      they arrive often enough, and does each feel worth its points?
 - [ ] **The shop's DPS figure** leaves heat out on purpose. Does it read as
       "sustained", or as a promise the gun doesn't keep?
 - [ ] **Frame rate with five or six mounts at deep tiers** — the shot glow is
