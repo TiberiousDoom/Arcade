@@ -147,6 +147,42 @@ const force = {
   },
 };
 
+/* A reactive brick: a box of explosive that throws one hit back, then is gone. */
+const brick = (f, mat, x, y, w, h) => { B(f, gun, w + .05, h + .05, .05, x, y, .04, .01); B(f, mat, w, h, .2, x, y, .15, .035); B(f, dark, w * .5, .05, .02, x, y + h * .22, .255, .004); bolts(f, rim(w - .1, h - .1, 2, 2).map(([a, b]) => [a + x, b + y]), .03, .25); };
+Object.assign(force, {
+  brick(p) {
+    const { f, h, body } = crawler(p, '#6f6149'), b = paint('#cdb38b', { chips: 90 });
+    for (const x of [-.52, .3]) for (const y of [-.46, .46]) brick(f.top, b, x, y, .72, .8);
+    for (const x of [-.46, .46]) brick(f.front, b, x, .22, .8, .7); for (const n of ['left', 'right']) { brick(f[n], b, n === 'left' ? -.2 : .2, .32, 1.1, .7); }
+    slit(f.front, '#ffd9a0', 0, .76, .9, .08); plate(f.front, body, 0, -.5, 1.4, .5, .08, 6); for (const s of pm) lamp(f.front, '#fff0c8', s * .5, -.5, .1); vent(f.top, .8, 0, .16, 1.1, 5); rear(f, body); hatch(f.back, body, 0, .72, .5, .2);
+  },
+  jam(p) {
+    const { f, h, body } = crawler(p, '#575093'), m = group(h, .1, 1, 0); plate(f.top, body, 0, 0, 1.5, 1.5, .08, 6);
+    cyl(m, gun, .3, .22, 0, .12, 0, 'y', 28); cyl(m, steel, .1, 1.1, 0, .7, 0, 'y', 18); cyl(m, dark, .16, .16, 0, 1.2, 0, 'y', 18); for (const z of pm) hose(m, steel, .03, [[0, .95, 0], [-.3, .5, z * .4], [-.55, .06, z * .6]]);
+    // two comb aerials on one crossbar: a boom each, with shorter rods toward the front
+    cyl(m, steel, .05, 1.3, 0, 1.25, 0, 'z', 14); for (const z of pm) { cyl(m, steel, .045, 1.9, .3, 1.25, z * .6, 'x', 12); [[-.6, .62], [-.2, .54], [.2, .46], [.6, .38], [1, .3]].forEach(([x, l]) => cyl(m, steel, .028, l * 2, .3 + x * .9, 1.25, z * .6, 'y', 8)); ball(m, lit('#b8afff', 3.4), .07, 1.28, 1.25, z * .6, 14); box(m, dark, .16, .16, .14, .1, 1.25, z * .6, .02); hose(m, copper, .03, [[.1, 1.2, z * .6], [-.1, .9, z * .45], [-.35, .4, z * .3], [-.55, .12, z * .3]]); }
+    box(h, paint('#6f68b8'), .5, .34, 1.1, -.62, 1.18, 0, .05); vent(face(h, 'top', 1.35), -.62, 0, .34, .8, 6);
+    for (const n of ['left', 'right']) { hatch(f[n], body, -.4, .3, .7, .8); vent(f[n], .45, .3, .6, .7, 7); } slit(f.front, '#c9c2ff', 0, .48, .9, .1); plate(f.front, body, 0, -.2, 1.4, .7, .08, 6); for (const s of pm) lamp(f.front, '#fff0c8', s * .5, -.2, .1); rear(f, body);
+  },
+  dash(p) {
+    const { f, h, body } = crawler(p, '#a8544b', { wheels: 1 }), pale = paint('#d98a80'); for (const x of [-.7, .7]) { cyl(p, gun, .09, 2.4, x, .46, 0, 'z', 16); box(p, gun, .3, .34, .34, x, .46, 0, .05); for (const s of pm) { wheel(p, x, .48, s * 1.18, .5, .4); for (const k of [-.12, .12]) cyl(p, steel, .035, .5, x + k, .78, s * 1, 'y', 10); } }
+    B(h, pale, 1.1, .1, 1.7, .5, 1.06, 0, .03).rotation.z = -.12; const c = group(h, .1, 1.05, 0); box(c, body, .8, .3, 1, 0, .12, 0, .08); B(c, glass('#0c222b'), .05, .28, .84, .4, .14, 0, .01).rotation.z = .5;
+    // the boosters: a fuel tank over each, piped down to a bell at the back
+    for (const s of pm) { engine(f.back, s * .48, .34, .4, '#ff9a4a'); cyl(h, steel, .2, 1, -.55, 1.18, s * .62, 'x', 24); for (const x of [-.85, -.25]) torus(h, gun, .21, .03, x, 1.18, s * .62, 'x'); ball(h, steel, .2, -.05, 1.18, s * .62, 20); hose(h, copper, .035, [[-1, 1.18, s * .62], [-1.2, 1.1, s * .62], [-1.18, .8, s * .55], [-1, .62, s * .5]]); }
+    for (const s of pm) lamp(f.back, '#ff3a2c', s * .7, -.45, .06); vent(f.back, 0, -.4, .8, .3, 4); for (const n of ['left', 'right']) { plate(f[n], pale, 0, .35, 1.5, .5, .07, 6); hatch(f[n], body, .1, -.2, .6, .45); }
+    plate(f.front, pale, 0, .5, 1.4, .5, .07, 6); vent(f.front, 0, -.1, .9, .4, 6); for (const s of pm) lamp(f.front, '#fff3c4', s * .66, -.1, .13); B(f.front, hazardM(), 1.7, .18, .06, 0, -.7, .03, .01);
+  },
+  siege(p) {
+    const { f, h, body } = crawler(p, '#7a4636'), hard = metal('#8f999f', .4); plate(f.top, body, 0, 0, 1.7, 1.7, .1, 8);
+    // the ram: one solid beam on a cradle, driven by two hydraulic cylinders
+    const r = group(h, 0, 1.42, 0); for (const x of [-.6, .35]) { box(r, gun, .22, .5, .9, x, -.18, 0, .04); box(r, gun, .24, .16, .8, x, .32, 0, .04); } box(r, hard, 3, .44, .5, .55, .06, 0, .06); for (const x of [-.8, .1, .9]) box(r, body, .1, .48, .54, x, .06, 0, .02);
+    for (const s of pm) { cyl(r, gun, .13, 1.2, -.35, .02, s * .58, 'x', 22); cyl(r, steel, .07, 1.5, .9, .02, s * .58, 'x', 18); hose(r, K.rubber(), .04, [[-.9, .06, s * .58], [-1.05, .1, s * .5], [-1.08, -.2, s * .4], [-.9, -.36, s * .35]]); }
+    const n = group(r, 2.05, .04, 0); box(n, gun, .26, .9, 1.5, -.05, 0, 0, .05); box(n, hard, .24, .78, 1.38, .16, 0, 0, .06); const q = face(n, 'front', .28); for (const y of [-.2, .2]) for (const x of [-.5, -.17, .17, .5]) { const k = K.mesh(new T.ConeGeometry(.12, .24, 4), hard, q, x, y, .1); k.rotation.x = Math.PI / 2; }
+    B(f.front, hazardM(), 1.8, .2, .06, 0, .74, .03, .01); slit(f.front, '#ffb27a', 0, .4, .8, .1); plate(f.front, body, 0, -.35, 1.5, .8, .12, 8); for (const s of pm) lamp(f.front, '#ff6b4d', s * .7, .4, .09);
+    for (const m of ['left', 'right']) { plate(f[m], body, 0, .3, 1.6, .85, .14, 8); vent(f[m], 0, .3, .8, .45, 6); } rear(f, body);
+  },
+});
+
 /* ---------- the battery: guns on a ball ----------
    Ammunition is sized from the bore it is fired from, never by eye. */
 const BY = { cannon: 2.05, auto: 2.05, rail: 2.5, mortar: 2.05, ion: 2.05 }, EL = { cannon: .5, auto: .56, rail: .32, mortar: .95, ion: .62 };

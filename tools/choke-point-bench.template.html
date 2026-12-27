@@ -102,10 +102,10 @@ function stage() {
   const step = Math.floor(spots.length / 14);
   world.towers = Array.from({ length: 14 }, (_, i) => { const [c, r] = spots[i * step];
     return { c, r, type: E.TOWER_KEYS[i % 4], level: 1 + (i * 3) % 10, xp: 0, cool: 0, priority: 'first' }; });
-  const queue = ['surge', 'surge', 'surge', 'surge', 'tank', 'shell', 'patch', 'load', 'phase', 'phase', 'spark', 'spark', 'spark', ...Array(10).fill('swarm')];
+  const queue = ['surge', 'surge', 'surge', 'surge', 'siege', 'jam', 'brick', 'dash', 'dash', 'tank', 'shell', 'patch', 'load', 'phase', 'phase', 'spark', 'spark', 'spark', ...Array(10).fill('swarm')];
   let d = 40;
   world.enemies = queue.map((type) => { const T = E.ENEMY_TYPES[type]; d += T.r * .9;
-    const e = { type, dist: d, hp: health * 100, maxhp: 100, speed: 0, r: T.r, slow: 0, marked: 0, healed: 0, stopFor: 0 }; d += T.r * .9 + 3; return e; })
+    const e = { type, dist: d, hp: health * 100, maxhp: 100, speed: 0, r: T.r, slow: 0, marked: 0, healed: 0, stopFor: 0, plates: T.plates && Math.ceil(T.plates * health) }; d += T.r * .9 + 3; return e; })
     .filter(e => e.dist < world.pathLen - 40);
   world.integrity = Math.round(20 * core);
   for (const e of world.enemies) epos.push(lanePos(e));

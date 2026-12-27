@@ -2285,3 +2285,12 @@ From wave 28 every column was the same 78 craft in the same order, so nothing ab
 - **One page for both games.** The two share a look and a story. A page per game would have been two copies of the same layout.
 - **`briefing.html` was absorbed, not kept beside it.** Its rule came along: numbers are read from the engine at load. Its prose moved to `wiki/entries.js`.
 - **Nothing is hidden until met.** Each entry says which wave a machine first appears on, the same way locked towers and guns show what opens them.
+
+## 2026-12-27 — Choke Point's later enemies change the question, not the weight
+
+- **They take places in a wave.** v63 set the length and weight of late waves on purpose. Adding enemies on top would have undone that, so a Brick replaces a Load and a Dash replaces Sparks and Phases.
+- **Brick is Shell's mirror.** Shell punishes small hits, so late boards leaned on Breakers. Bricks count hits, not damage, which gives Nodes a late job.
+- **Jam does not stack.** Several at once would switch a corner of the board off, and nothing the player had built would matter.
+- **Siege costs 5 core, not the run.** An instant loss to one enemy would make every other mistake in the run irrelevant.
+- **The early bonus is paid on beating the wave, not on calling it.** The armory outlives the run, so paying at the button could be farmed by calling waves, shopping and losing.
+- **Only enemies still to arrive count towards it.** Auto calls the next wave as the last enemy arrives, so counting stragglers would have paid everyone on Auto for nothing.

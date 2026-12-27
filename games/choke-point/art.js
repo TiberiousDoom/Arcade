@@ -25,13 +25,21 @@ const walk = {
   phase: ['#c9a0ec', '#3f2f55', g => { g.save(); g.globalAlpha *= .35; g.strokeStyle = '#c9a0ec'; g.lineWidth = .07; g.strokeRect(-1.5, -.9, 1.8, 1.8); g.globalAlpha *= .6; g.strokeRect(-1.95, -.8, 1.6, 1.6); g.restore(); poly(g, [[-.8, -.8], [.8, -.8], [.1, 0]], '#8e6bb5'); poly(g, [[.8, -.8], [.8, .8], [.1, 0]], '#d9b8f7'); poly(g, [[-.8, .8], [.8, .8], [.1, 0]], '#5c4380'); poly(g, [[-.8, -.8], [-.8, .8], [.1, 0]], '#453060'); lamp(g, .1, 0, .12, '#e4ccff'); }],
   patch: ['#6fe0b8', '#22493d', g => { treads(g); plate(g, -.84, -.56, 1.68, 1.12, '#3f7f69'); box(g, -.56, -.12, .7, .24, '#e9fff7'); box(g, -.33, -.35, .24, .7, '#e9fff7'); box(g, .36, -.4, .4, .8, '#122a23'); box(g, .56, -.3, .12, .6, '#c9ffec'); seam(g, [[-.2, -.4], [.3, -1.1], [.95, -1.05]], '#dfe6ea', .13); box(g, .88, -1.2, .16, .32, '#ffb566'); glow(g, 1, -1.05, .5, '#8fffd8', .7); }],
   tank: ['#ff8fb0', '#5b3040', g => { treads(g); plate(g, -.94, -.62, 1.88, 1.24, '#8a4a60', .07); [[-.82, -.5], [-.3, -.5], [-.82, .06], [-.3, .06]].forEach(([x, y]) => { box(g, x, y, .44, .44, '#180b11'); plate(g, x + .08, y + .08, .27, .27, '#d8763a', .04); }); plate(g, .28, -.5, .58, 1, '#b0647e'); box(g, .56, -.36, .18, .72, '#12080c'); box(g, .6, -.3, .08, .6, '#ffd9a0'); hazard(g, -.9, -.62, 1.1, .1, 8); [-.4, .4].forEach(y => lamp(g, .94, y, .06, '#ff6b4d')); }],
+  // the deck is the bricks: one goes with every hit it stops
+  brick: ['#e2cda8', '#5f5240', (g, n = BRICKS) => { treads(g); plate(g, -.9, -.6, 1.8, 1.2, '#4d4436', .05); box(g, .72, -.3, .1, .6, '#ffd9a0'); for (let i = 0; i < BRICKS; i++) { const x = -.84 + (i >> 1) * .39, y = i % 2 ? .04 : -.54; if (i < n) { plate(g, x, y, .34, .5, '#cdb38b', .07); box(g, x + .13, y + .18, .08, .14, '#5f5240'); } else { bolts(g, [[x + .08, y + .1], [x + .26, y + .4]], .04); seam(g, [[x + .04, y + .42], [x + .3, y + .08]], 'rgba(12,8,4,.8)', .07); } } }],
+  jam: ['#9d92ff', '#332e66', g => { treads(g); plate(g, -.88, -.56, .8, 1.12, '#4b458f'); vent(g, -.78, -.4, .5, .8, 5); plate(g, 0, -.5, .8, 1, '#5d56b0'); seam(g, [[.1, 0], [1.3, 0]], '#e4e2ff', .1); [[.42, .82], [.72, .66], [1, .48], [1.24, .32]].forEach(([x, h]) => seam(g, [[x, -h], [x, h]], '#d6d2ff', .09)); disc(g, .1, 0, .2, '#1b1840'); lamp(g, .1, 0, .1, '#b8afff'); seam(g, [[-.4, .3], [-.1, .4], [.08, .16]], '#c98a4a', .09); }],
+  dash: ['#ff9d94', '#6b322d', g => { [[-.7, -1], [.44, -1], [-.7, .72], [.44, .72]].forEach(([x, y]) => { box(g, x - .04, y - .1, .46, .4, '#0b0d0e'); box(g, x + .05, y - .02, .28, .24, '#4d565c'); }); poly(g, [[-.86, -.6], [.3, -.6], [1.02, -.2], [1.02, .2], [.3, .6], [-.86, .6]], '#b0584f'); poly(g, [[-.8, -.52], [.26, -.52], [.9, -.18], [.9, 0], [-.8, 0]], '#e08a80'); poly(g, [[.02, -.32], [.44, -.24], [.44, .24], [.02, .32]], '#12262e'); [-.34, .34].forEach(y => { tube(g, -1.3, y, .9, .36, '#8b959c'); collar(g, -1.24, y, .16, .44); box(g, -1.34, y - .12, .08, .24, '#ffb566'); }); }],
+  siege: ['#d0795c', '#40261d', g => { treads(g); plate(g, -.94, -.62, 1.88, 1.24, '#6d4033', .05); vent(g, -.86, -.5, .42, .4, 4); vent(g, -.86, .1, .42, .4, 4); [-.34, .34].forEach(y => tube(g, -.3, y, 1.1, .16, '#d3dade')); tube(g, -.36, 0, 1.6, .38, '#8d979d'); collar(g, -.3, 0, .3, .54); collar(g, .34, 0, .2, .5); poly(g, [[1.02, -.62], [1.3, -.5], [1.42, 0], [1.3, .5], [1.02, .62]], '#23282b'); poly(g, [[1.06, -.54], [1.27, -.43], [1.37, 0], [1.06, 0]], '#aab4ba'); hazard(g, -.9, -.62, 1.7, .1, 10); hazard(g, -.9, .52, 1.7, .1, 10); [-.5, .5].forEach(y => lamp(g, .92, y, .07, '#ff6b4d')); }],
 };
+/** How many bricks a Brick is drawn with. The engine's `plates` is the count. */
+export const BRICKS = 8;
 
 /** One vehicle, centred at (x, y), `s` across, its deck facing `a`. The sides
- *  hang down-right whichever way it faces, so the light never moves. */
-export function drawVehicle(g, type, x, y, s, a = 0) {
+ *  hang down-right whichever way it faces, so the light never moves. `left` is
+ *  how many bricks a Brick still has. */
+export function drawVehicle(g, type, x, y, s, a = 0, left = undefined) {
   const [col, tone, deck] = walk[type];
-  hull(g, x, y, s, a, col, tone, deck, { rim: s < 26 ? .11 : .06 });
+  hull(g, x, y, s, a, col, tone, left === undefined ? deck : (c) => deck(c, left), { rim: s < 26 ? .11 : .06 });
 }
 
 /* ---------- spheres ---------- */

@@ -128,6 +128,10 @@ const enemyFacts = (id) => {
     T.heals && ['Repairs', `${T.heals} a second`], T.heals && ['Within', cells(Choke.HEAL_RADIUS)],
     T.deploys && ['Lets out', `${T.deployCount} every ${num(T.deployEvery)}s`],
     T.deploys && ['Spills when destroyed', Math.floor(T.deployCount / 2)],
+    T.plates && ['Hits stopped', T.plates],
+    T.jams && ['Reload slowed to', `${num(Choke.JAM_SLOW)}× the time`], T.jams && ['Within', cells(T.jams)],
+    T.boltsBelow && ['Runs below', `${pct(T.boltsBelow)} health`], T.boltsBelow && ['Running speed', `${cells(T.speed * T.boltSpeed)} a second`],
+    T.leak && ['Costs the core', T.leak],
     ['Pays', `${T.bounty} component${T.bounty > 1 ? 's' : ''}`],
   ]) + '<p class="soft">Health is at wave 1 on Easy. It climbs as waves go on.</p>';
 };
@@ -180,6 +184,8 @@ const EXTRA = {
     table([['Win at wave', 'winWave'], ['Opening components', 'components'], ['Core', 'integrity'], ['Enemy health', 'hp'], ['Kill pay', 'bounty']]
       .map(([label, k]) => [label, ...Choke.DIFFICULTY_KEYS.map(d => { const v = Choke.DIFFICULTIES[d][k]; return k === 'hp' || k === 'bounty' ? pct(v) : v; })]), ['', ...Choke.DIFFICULTY_KEYS.map(d => Choke.DIFFICULTIES[d].name)])}
       <p class="soft">Every tenth wave is a surge: more of everything, closer together and tougher.</p></section>
+    <section id="early"><h2>Calling a wave early</h2>
+      <p>Send the next wave while the current one is still arriving and the button shows a bonus. It is worth up to ${pct(Choke.EARLY_SHARE)} of what the new wave pays, and more the sooner you call. You are paid when you beat that wave.</p></section>
     <section id="armory"><h2>The armory</h2>
       <p class="soft">Upgrades a whole class of tower, ${Choke.CLASS_MAX} levels a track, and keeps between runs.</p>${
       notes(Choke.CLASS_TRACKS.map(t => [TRACKS[t][0], TRACKS[t][1], `Unlock: ${needs(Choke.TRACK_UNLOCK[t])}`]))}</section>`,

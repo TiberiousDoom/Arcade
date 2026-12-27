@@ -43,9 +43,11 @@ const work = async (p) => {
   for (let j; (j = jobs.shift());) {
     const [id, name, n] = j;
     const url = await p.evaluate(([id, n, gun]) => {
-      S.show(Machines.build[id], n);
+      // Dash is all about its boosters, so it is photographed from behind
+      const build = Machines.build[id];
+      S.show(id === 'dash' ? (g, k) => { const r = Kit.group(g); r.rotation.y = 2.75; build(r, k); } : build, n);
       S.size(720, 540, 1);
-      Object.assign(S.view, { yaw: .72, tilt: .34, zoom: gun ? 1.12 : 1 });
+      Object.assign(S.view, { yaw: .72, tilt: .34, zoom: gun ? 1.12 : ['brick', 'dash'].includes(id) ? .92 : 1 });
       S.draw();
       return document.getElementById('c').toDataURL('image/webp', .5);
     }, [id, n, await p.evaluate(i => Machines.barrels.includes(i), id)]);

@@ -82,6 +82,51 @@ test('every enemy type renders, slow/heal overlays included', async () => {
   assert.deepEqual(g.errors, [], 'drawing the enemy roster threw');
 });
 
+test('the later enemies show what they are doing', async () => {
+  const g = await bootAndStart(SHELL, seasoned());
+  const { world, E } = g;
+  world.components = 9999;
+  const at = 300, p = E.atS(world.path, world.pathLen, at);
+  const T = E.ENEMY_TYPES;
+  const add = (type, extra) => world.enemies.push({ type, dist: at, hp: 1e6, maxhp: 1e6, speed: 0, r: T[type].r, slow: 0, ...extra });
+  add('jam');
+  for (let n = T.brick.plates; n >= 0; n--) add('brick', { plates: n });
+  add('dash', { hp: 1e5 });
+  add('siege');
+  let built = 0;
+  for (let r = 0; r < world.L.ROWS && !built; r++) for (let c = 0; c < world.L.COLS && !built; c++) {
+    const q = E.cellCenter(world.L, c, r);
+    if (Math.hypot(q.x - p.x, q.y - p.y) < T.jam.jams && E.buildTower(world, c, r, 'node')) built++;
+  }
+  for (let i = 0; i < 5; i++) g.frame(1000 + i * 16);
+  assert.equal(built, 1);
+  assert.ok(world.towers[0].jammed, 'the static ran');
+  assert.ok(world.enemies.some(E.isBolting), 'and the booster');
+  assert.deepEqual(g.errors, []);
+});
+
+test('the wave button offers the early bonus, and the board says when it is paid', async () => {
+  const g = await bootAndStart(SHELL, seasoned());
+  const { world, E } = g, doc = g.window.document;
+  const badge = doc.querySelector('#startWave .early');
+  g.frame(1000);
+  assert.equal(badge.hidden, true, 'nothing on offer between waves');
+  world.wave = 5;
+  doc.getElementById('startWave').click();
+  g.frame(1016);
+  const pay = E.earlyBonus(world);
+  assert.ok(pay > 0);
+  assert.equal(badge.hidden, false);
+  assert.equal(badge.textContent, `+${pay}`);
+  doc.getElementById('startWave').click();
+  const owed = world.early[0].pay;
+  world.spawnQueue = []; world.enemies = [];
+  g.frame(1032);
+  assert.equal(doc.getElementById('unlockNote').textContent, `Wave 7 beaten early +${owed}`);
+  assert.equal(badge.hidden, true);
+  assert.deepEqual(g.errors, []);
+});
+
 test('every tower type renders across the level range, aiming and firing', async () => {
   // swept, so the earned class is on the board too — an unbuildable class draws
   // nothing, and a draw test that quietly skipped one would prove nothing
