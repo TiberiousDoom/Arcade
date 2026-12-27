@@ -31,7 +31,7 @@ At the end of a session: update STATUS.md (what changed, what's next, any newly 
 
 ```
 Run     node --test games/*/engine.test.js shared/*.test.js       # always
-        node --test games/*/render-test.mjs games/*/resume-test.mjs  # if a shell or shared/ changed
+        node --test games/*/render-test.mjs games/*/resume-test.mjs shared/*-test.mjs  # if a shell, cabinet or shared/ changed
                                                                      # (first: npm install --no-save jsdom canvas)
 Bump    CACHE_VERSION in sw.js  +  BUILD in shared/version.js     # if any file the app loads changed
         …and add any new file to sw.js's PRECACHE list
@@ -77,8 +77,13 @@ node --test games/*/render-test.mjs
 # the five games with saves have one — Feedline is one-life score-attack.
 node --test games/{flak-battery,hull-breach,choke-point,airburst,shield-wall}/resume-test.mjs
 
+# The cabinets booted in jsdom (locks, meters), and every game with real
+# offscreen canvases — the cached-sprite path a phone runs, which the render
+# tests never reach because they share one context
+node --test shared/cabinet-test.mjs shared/layers-test.mjs
+
 # Everything at once
-node --test games/*/engine.test.js shared/*.test.js games/*/render-test.mjs games/*/resume-test.mjs
+node --test games/*/engine.test.js shared/*.test.js games/*/render-test.mjs games/*/resume-test.mjs shared/*-test.mjs
 
 # Rebuild the gun-art review bench after changing any portrait art. Writes
 # docs/art/gun-bench.html from the current sources; open it directly, no server.

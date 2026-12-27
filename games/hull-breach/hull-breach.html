@@ -263,10 +263,12 @@ function hideBanner() { $('banner').classList.add('hide'); }
    `world.running`, which goes false whenever a banner is up. */
 let started = false;
 
+let resumed = false;         // this press is Continue, not a new level
 $('go').addEventListener('click', () => {
   if (world.over) E.resetGame(world);
   else if (world.levelClear) { E.nextLevel(world); recordLevel(GAME_ID, world.level); }
-  const fresh = world.held && world.bricks.every(b => b.alive);
+  const fresh = !resumed && world.held && world.bricks.every(b => b.alive);
+  resumed = false;
   world.running = true;
   started = true;
   gfx.clear();               // don't let a death flash bleed into the next run
@@ -698,7 +700,8 @@ addEventListener('pagehide', saveNow);
     if (!resumeOffered) return;
     resumeOffered = false;
     fresh.remove();
-    if (!E.hydrate(world, stored.snap)) E.resetGame(world);
+    if (E.hydrate(world, stored.snap)) resumed = !world.levelClear;
+    else E.resetGame(world);
     clearRun(GAME_ID);
     sync();
     // saved between levels: back to the shop, not straight past it

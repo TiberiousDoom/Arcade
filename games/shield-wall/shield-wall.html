@@ -211,10 +211,12 @@ function hideBanner() { $('banner').classList.add('hide'); }
 /* Set once the player has begun; `saveNow` uses it rather than
    `world.running`, which goes false behind every banner. */
 let started = false;
+let resumed = false;         // this press is Continue, not a new wave
 
 $('go').addEventListener('click', () => {
   // a resumed run is mid-wave and does not warp in again
-  let newWave = !started && world.formation.alive.every(Boolean);
+  let newWave = !started && !resumed && world.formation.alive.every(Boolean);
+  resumed = false;
   if (world.over) { E.resetGame(world); newWave = true; }
   else if (world.waveClear) { E.nextWave(world); newWave = true; }
   world.running = true;
@@ -553,7 +555,8 @@ addEventListener('pagehide', saveNow);
     if (!resumeOffered) return;
     resumeOffered = false;
     fresh.remove();
-    if (!E.hydrate(world, stored.snap)) E.resetGame(world);
+    if (E.hydrate(world, stored.snap)) resumed = true;
+    else E.resetGame(world);
     // a run saved on a held wave resumes into the next one
     wasClear = world.waveClear;
     clearRun(GAME_ID);
