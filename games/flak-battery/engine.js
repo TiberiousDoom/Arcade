@@ -713,7 +713,7 @@ export const UPGRADES = {
   },
   munitions: {
     name: 'Munitions', stat: 'pierce',
-    blurb: 'Rounds punch through more craft',
+    blurb: 'Rounds go through more craft, and hit the first one harder',
     costs: [47, 102, 181, 291, 440],
     tiers: [{ pierce: 0, bounces: 2 }, { pierce: 0, bounces: 3 }, { pierce: 1, bounces: 3 },
             { pierce: 1, bounces: 4 }, { pierce: 2, bounces: 5 }, { pierce: 2, bounces: 6 }],
@@ -1578,8 +1578,8 @@ export const KITS = {
     fire: { name: 'Incendiary', blurb: 'Hits set craft burning. Lighter rounds.', mul: { dmg: 0.9 }, burns: true },
   },
   rail: {
-    lance: { name: 'Lance', blurb: 'Goes through every craft in its line. Slow to reload.', mul: { dmg: 3.9, rate: 1.2 }, through: true },
-    slug: { name: 'Stopper slug', blurb: 'Goes through nothing. The first craft takes all of it.', mul: { dmg: 4 }, stops: true },
+    lance: { name: 'Lance', blurb: 'Goes through every craft in its line. Slow to reload.', mul: { dmg: 3.4, rate: 1.2 }, through: true },
+    slug: { name: 'Stopper slug', blurb: 'Goes through nothing. The first craft takes all of it.', mul: { dmg: 6 }, stops: true },
   },
   mortar: {
     wide: { name: 'Big bomb', blurb: 'A much wider burst. Slow to reload.', mul: { dmg: 1.25, rate: 1.45, r: 1.2 }, blast: 1.6, splash: 0.75 },
@@ -2082,7 +2082,7 @@ function fireGun(w, gun) {
     sub: !!sub,
     kit: gun.kit,
     // who a round that goes through everything has already been through
-    seen: kit?.through ? new Set() : null,
+    through: !!kit?.through,
     gun: gun.type,      // which mount fired this — damageSeg/isDeflected check this
     // The color to draw this shot, baked in at fire time rather than read
     // live off the battery every frame — a shot fired while cool must stay
@@ -2861,6 +2861,29 @@ export function stepCannon(w, dt, firing) {
   }
 }
 
+/* A round with pierce left in it hits harder, by this much of its damage for
+   each craft it could still go through, and loses that as it goes. So pierce is
+   worth something against the craft in front of you as well as the ones behind.
+   Tuned so a battery clears waves as fast as it did when a piercing round hit
+   one craft several times over, which the whole health curve was built on. */
+export const PIERCE_WEIGHT = 0.4;
+const roundHit = (p) => p.dmg * (p.through ? 1 : 1 + PIERCE_WEIGHT * (p.pierce || 0));
+
+/** A round left the board. That is a miss only if it never hit anything: one
+ *  that went through a craft first has done its job, and must not cost the
+ *  streak that a round stopping in the same craft would have kept. */
+const leftBoard = (w, p) => { if (!p.seen) registerMiss(w); };
+
+/** A round has hit `what`: does it carry on? One that does remembers it, so its
+ *  pierce is spent on the *next* craft. Without that a round was still inside
+ *  the craft it had hit on the following frame, and hit it again. */
+function pierceOn(p, what) {
+  if (!p.through && !(p.pierce > 0)) return false;
+  if (!p.through) p.pierce--;
+  (p.seen ??= new Set()).add(what);
+  return true;
+}
+
 export function stepShots(w, dt) {
   const { W, H } = w.L;
   // Chains move every frame (stepChains runs before this), so last frame's
@@ -2877,14 +2900,14 @@ export function stepShots(w, dt) {
     // walls reflect, but only for as many bounces as Munitions allows
     const maxB = p.bounces ?? 2;
     if (p.x < 6) {
-      if ((p.bounced || 0) >= maxB) { w.shots.splice(k, 1); registerMiss(w); continue; }
+      if ((p.bounced || 0) >= maxB) { w.shots.splice(k, 1); leftBoard(w, p); continue; }
       p.x = 6; p.vx *= -1; p.bounced = (p.bounced || 0) + 1;
     }
     if (p.x > W - 6) {
-      if ((p.bounced || 0) >= maxB) { w.shots.splice(k, 1); registerMiss(w); continue; }
+      if ((p.bounced || 0) >= maxB) { w.shots.splice(k, 1); leftBoard(w, p); continue; }
       p.x = W - 6; p.vx *= -1; p.bounced = (p.bounced || 0) + 1;
     }
-    if (p.y < -20 || p.y > H + 20) { w.shots.splice(k, 1); registerMiss(w); continue; }
+    if (p.y < -20 || p.y > H + 20) { w.shots.splice(k, 1); leftBoard(w, p); continue; }
 
     // a shot can claim a pickup mid-air
     let claimed = false;
@@ -2929,12 +2952,11 @@ export function stepShots(w, dt) {
     let ate = false;
     for (let q = w.swarm.length - 1; q >= 0; q--) {
       const m = w.swarm[q];
-      if (m.off) continue;
+      if (m.off || p.seen?.has(m)) continue;
       if (Math.hypot(p.x - m.x, p.y - m.y) < SWARM_R + p.r + w.assistR) {
         registerHit(w);
-        damageSwarm(w, q, p.dmg);
-        if (p.pierce > 0) p.pierce--;
-        else { w.shots.splice(k, 1); ate = true; }
+        damageSwarm(w, q, roundHit(p));
+        if (!pierceOn(p, m)) { w.shots.splice(k, 1); ate = true; }
         break;
       }
     }
@@ -2980,7 +3002,7 @@ export function stepShots(w, dt) {
              guns firing fired on most kills and became noise rather than
              information. The bonus itself is unchanged. */
           const b = w.battery;
-          let dmg = p.dmg;
+          let dmg = roundHit(p);
           if (b.lastHitAt[seg.id] !== undefined &&
               b.clock - b.lastHitAt[seg.id] <= CONVERGE_WINDOW) {
             dmg *= 1 + CONVERGE_BONUS;
@@ -2992,9 +3014,7 @@ export function stepShots(w, dt) {
           // a mortar round bursts, so the rank it reached over takes some too
           if (p.gun === 'mortar') mortarBurst(w, sp.x, sp.y, dmg, ci, i, kit);
           if (kit) kitLanded(w, kit, seg, sp, dmg, near);
-          if (p.seen) p.seen.add(seg.id);
-          else if (p.pierce > 0) p.pierce--;
-          else { w.shots.splice(k, 1); hit = true; }
+          if (!pierceOn(p, seg.id)) { w.shots.splice(k, 1); hit = true; }
           break outer;
         }
       }

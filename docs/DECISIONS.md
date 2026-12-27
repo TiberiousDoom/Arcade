@@ -2316,3 +2316,10 @@ From wave 28 every column was the same 78 craft in the same order, so nothing ab
 - **A kit is a different gun to look at.** Changing only the numbers would have hidden which one a tower has.
 - **Deep freeze has a gap.** An enemy cannot be frozen again for a while, or two Coils would hold a road for ever.
 - **Lance remembers what it has hit.** Ordinary piercing rounds often spend their pierce on the same craft in the next frame. That is older than kits and was left alone, because every piercing gun is balanced around it.
+
+## 2026-12-27 — A round pierces each craft once, and hits the first one hardest
+
+- **The old behaviour was a bug the balance had grown round.** A round spent its pierce on the craft it was already inside. That also set off the focused-fire bonus against itself.
+- **Fixing it alone made the game much harder**, because damage on the nearest craft is what holds a column back. So pierce left in a round adds to its hit, and fades as it goes.
+- **The strength was set by beginners' runs as well as clear times.** The first value matched the clear times but cut a new player's run short.
+- **That exposed a second bug:** a round that hit and then left the board counted as a miss and reset the streak.
