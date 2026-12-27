@@ -148,3 +148,15 @@ test('both pause menus and the cabinet link here', () => {
   for (const g of ['flak-battery', 'choke-point']) assert.ok(read(`games/${g}/${g}.html`).includes(`href="../../wiki/index.html#${g}"`), g);
   assert.ok(read('index.html').includes('href="wiki/index.html"'));
 });
+
+test('every gun and tower lists both its kits in the engine\'s words', async () => {
+  const p = boot();
+  for (const [E, level] of [[Flak, `wave ${Flak.KIT_WAVE}`], [Choke, `level ${Choke.KIT_LEVEL}`]]) {
+    for (const [id, kits] of Object.entries(E.KITS)) {
+      await p.go(`#${id}`);
+      const text = p.text('entry');
+      for (const K of Object.values(kits)) assert.ok(text.includes(K.name) && text.includes(K.blurb), `${id}: ${K.name}`);
+      assert.ok(text.includes(level), id);
+    }
+  }
+});

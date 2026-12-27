@@ -463,6 +463,7 @@ export function segHeading(path, pathLen, ch, i) {
 /** True if an incoming shot glances off a shielded segment's leading face.
  *  `vx,vy` is the shot's velocity; the plate faces the direction of travel. */
 export function isDeflected(seg, heading, vx, vy) {
+  if (seg.shorted > 0) return false;
   if (!KIND[seg.kind].shield) return false;
   const m = Math.hypot(vx, vy) || 1;
   // shot direction vs the segment's facing: a head-on hit means the shot
@@ -794,11 +795,11 @@ export function experience(w) {
    It is a ladder now, measured in the same currency as the branch ramp —
    `experience(w)`, the best wave *ever* reached, carried in `research.best`.
    Field stores at wave 5, small and cheap, so a short first run has something
-   to buy; then a category every ten waves from 10. The first of those is the
-   standard cannon, deliberately: it is the gun every run
-   starts with and therefore the one whose marks are worth the most, and
-   opening with a thing the player already owns explains what research *is*
-   before it starts offering things they have never seen.
+   to buy; then **a gun every ten waves from 10**, and the boosts on the fives
+   between them. Until v70 the boosts had half the tens and the last gun was at
+   wave 70, so a player could hold points for thirty waves with nothing new to
+   spend them on. A gun changes what a run can do and is what a player looks
+   forward to; a boost only changes by how much.
 
    The gate is on the best wave, not the current one, so a veteran starting a
    new run has everything they have earned in the first shop and never re-earns
@@ -806,13 +807,13 @@ export function experience(w) {
    (`stores`, `converge`, `depth`). */
 export const RESEARCH_UNLOCK = {
   stores: 5,
-  standard: 10,
-  auto: 20,
-  converge: 30,
-  rail: 40,
-  depth: 50,
-  mortar: 60,
-  ion: 70,
+  auto: 10,
+  standard: 15,
+  rail: 20,
+  converge: 25,
+  mortar: 30,
+  depth: 35,
+  ion: 40,
 };
 
 /** The wave the whole research screen opens on — the earliest rung. */
@@ -1221,7 +1222,7 @@ export function snapshot(w) {
       // them drift apart
       guns: b.guns.map(g => ({
         x: g.x, type: g.type, heat: g.heat, cool: g.cool, locked: g.locked,
-        barrels: barrelsOf(g),
+        barrels: barrelsOf(g), kit: g.kit,
         upgrades: { ...g.upgrades },
       })),
     },
@@ -1284,6 +1285,7 @@ export function hydrate(w, snap) {
   // mounts are positioned from the *current* layout, not the saved one, so a
   // run saved in one orientation restores correctly in another
   b.guns = sb.guns.slice(0, MAX_MOUNTS).map((g, i) => ({
+    kit: Object.hasOwn(KITS[g.type], g.kit ?? '') ? g.kit : undefined,
     x: 0, type: g.type, heat: g.heat ?? 0, cool: g.cool ?? 0, locked: g.locked ?? 0,
     /* Per-gun tiers, falling back to the pre-v27 battery-wide set. A run saved
        on the old build had one shared tree, and the fair reading of it is that
@@ -1544,15 +1546,94 @@ export function researchMark(w, type) {
   return true;
 }
 
-/** A gun type's numbers, after its marks. The one place they come from. */
-export function gunStats(w, type) {
+/* ---------- kits: what one emplacement is for ----------
+
+   Every other upgrade makes a number bigger. A kit changes what a gun does, and
+   each gun has two that pull different ways, so an emplacement can hold one.
+   Bought in scrap, per emplacement, gone with the run. Fitting the other one
+   costs the same again, and swapping the gun leaves the kit behind.
+
+   `mul` goes through `gunStats`, so a gun's numbers still have one source. The
+   rest are rules, read where they act:
+     rounds/spread  this many rounds a shot, fanned by this angle
+     spin           the reload runs from the first of these to the second as the
+                    trigger is held (`SPIN_UP`). Heat per shot scales with it,
+                    or the speed would only be a faster way to lock up
+     burns          hits set a craft alight (`BURN_*`)
+     through        passes through every craft once
+     stops          no piercing, whatever the shop has added
+     blast/splash   the mortar's burst: how wide, and what share it deals
+     bomblets       smaller bursts further along the column
+     arcs           jumps to this many craft nearby (`ARC_*`)
+     shorts         shuts a craft's plates and repairs down (`SHORT_*`) */
+export const KIT_WAVE = 8;
+export const KIT_COST = 120;
+export const KITS = {
+  standard: {
+    heavy: { name: 'Heavy shells', blurb: 'Fewer, bigger rounds that throw the column further back.', mul: { dmg: 1.9, rate: 1.6, r: 1.45 } },
+    scatter: { name: 'Scatter', blurb: 'Three small rounds in a fan with every shot.', mul: { dmg: 0.46, r: 0.75 }, rounds: 3, spread: 0.1 },
+  },
+  auto: {
+    spin: { name: 'Spin-up', blurb: 'Slow to start, then faster the longer you hold the trigger.', spin: [1.2, 0.5] },
+    fire: { name: 'Incendiary', blurb: 'Hits set craft burning. Lighter rounds.', mul: { dmg: 0.9 }, burns: true },
+  },
+  rail: {
+    lance: { name: 'Lance', blurb: 'Goes through every craft in its line. Slow to reload.', mul: { dmg: 3.9, rate: 1.2 }, through: true },
+    slug: { name: 'Stopper slug', blurb: 'Goes through nothing. The first craft takes all of it.', mul: { dmg: 4 }, stops: true },
+  },
+  mortar: {
+    wide: { name: 'Big bomb', blurb: 'A much wider burst. Slow to reload.', mul: { dmg: 1.25, rate: 1.45, r: 1.2 }, blast: 1.6, splash: 0.75 },
+    cluster: { name: 'Cluster', blurb: 'Throws bomblets further along the column.', mul: { dmg: 0.85 }, blast: 0.7, bomblets: [-6, -3, 3, 6] },
+  },
+  ion: {
+    arc: { name: 'Arc', blurb: 'Jumps from the craft it hits to two more nearby.', arcs: 2 },
+    short: { name: 'Short circuit', blurb: 'Shuts down plates and repairs, and the craft takes more from every gun.', shorts: true },
+  },
+};
+export const SPIN_UP = 2;                 // seconds of trigger to full speed
+export const BURN_TIME = 2;
+export const BURN_SHARE = 0.8;           // of the hit, each second
+export const BOMBLET_SHARE = 0.6;
+export const ARC_RADIUS = 120;
+export const ARC_SHARE = 0.35;
+export const SHORT_TIME = 3;
+export const SHORT_BRITTLE = 1.35;
+
+/** The kit a gun is carrying, or null. */
+export const kitOf = (gun) => KITS[gun?.type]?.[gun.kit] || null;
+
+/** Are kits for sale yet? Measured in the best wave ever, like the branches. */
+export const kitsOpen = (w) => experience(w) >= KIT_WAVE;
+
+/** Scrap for a kit on this mount, or null if it is not for sale here. */
+export function kitCost(w, mount, kit) {
+  const g = w.battery.guns[mount];
+  if (!g || !kitsOpen(w) || !Object.hasOwn(KITS[g.type], kit) || g.kit === kit) return null;
+  return KIT_COST;
+}
+
+export function buyKit(w, mount, kit) {
+  const cost = kitCost(w, mount, kit);
+  if (cost === null || w.scrap < cost) return false;
+  w.scrap -= cost;
+  const g = w.battery.guns[mount];
+  g.kit = kit; g.spin = 0;
+  return true;
+}
+
+/** A gun type's numbers, after its marks and its kit. The one place they come
+ *  from. */
+export function gunStats(w, type, kit) {
   const G = GUN_TYPES[type];
   if (!G) return null;
   const m = Math.min(MAX_MARK, w?.research?.marks?.[type] ?? 0);
+  const K = KITS[type]?.[kit], mul = K?.mul || {};
   return {
     ...G,
-    dmg: G.dmg * (1 + MARK_GAIN.dmg * m),
-    rate: G.rate / (1 + MARK_GAIN.rate * m),
+    dmg: G.dmg * (1 + MARK_GAIN.dmg * m) * (mul.dmg || 1),
+    rate: G.rate / (1 + MARK_GAIN.rate * m) * (mul.rate || 1),
+    r: mul.r || 1,
+    rounds: K?.rounds || 1,
   };
 }
 
@@ -1778,6 +1859,8 @@ export function setGunType(w, mountIndex, type, free = false) {
     if (cost === null || w.scrap < cost) return false;
     w.scrap -= cost;
   }
+  // a kit is made for one gun, so it goes when the gun does
+  if (g.type !== type) { g.kit = undefined; g.spin = 0; }
   g.type = type;
   return true;
 }
@@ -1945,7 +2028,7 @@ function fireGun(w, gun) {
   const T = OD_TIERS[b.od];
   const S = stats(w, gun);
   // through gunStats, so the type's permanent marks apply — never the raw table
-  const G = gunStats(w, gun.type);
+  const G = gunStats(w, gun.type, gun.kit), kit = kitOf(gun);
   const mount = b.guns.indexOf(gun);
 
   const muzzleX = gun.x, muzzleY = b.y;
@@ -1956,10 +2039,11 @@ function fireGun(w, gun) {
   // angular fan, sharing this one heat/cooldown pool — the natural balancing
   // lever for barrel count is that 3 barrels costs 3x the heat of 1, with no
   // new per-barrel state needed.
-  gun.cool = T.rate * G.rate * (hasEffect(w, 'rapid') ? 0.55 : 1);
-  gun.heat = clamp(gun.heat + HEAT_PER_SHOT * S.heatPerShot * barrelsOf(gun), 0, 1);
+  const spin = kit?.spin ? kit.spin[0] + (kit.spin[1] - kit.spin[0]) * (gun.spin || 0) : 1;
+  gun.cool = T.rate * G.rate * spin * (hasEffect(w, 'rapid') ? 0.55 : 1);
+  gun.heat = clamp(gun.heat + HEAT_PER_SHOT * S.heatPerShot * barrelsOf(gun) * spin, 0, 1);
   if (gun.heat >= 1) {
-    gun.locked = LOCK_TIME * S.lock; gun.heat = 1;
+    gun.locked = LOCK_TIME * S.lock; gun.heat = 1; gun.spin = 0;
     // overheating one gun drops the shared streak, but not all the way — the
     // battery keeps firing on its other mounts
     b.streak = Math.max(0, b.streak - 4);
@@ -1984,9 +2068,9 @@ function fireGun(w, gun) {
     vx: Math.cos(a0) * spd,
     vy: Math.sin(a0) * spd,
     dmg: T.dmg * S.dmg * G.dmg * (sub ? SUB_BARREL_DMG : 1),
-    pierce: T.pierce + S.pierce + G.pierce + (hasEffect(w, 'pierce') ? 2 : 0),
+    pierce: kit?.stops ? 0 : T.pierce + S.pierce + G.pierce + (hasEffect(w, 'pierce') ? 2 : 0),
     bounces: S.bounces + (hasEffect(w, 'ricochet') ? 4 : 0),
-    r: S.shotR * (sub ? SUB_BARREL_R : 1),
+    r: S.shotR * G.r * (sub ? SUB_BARREL_R : 1),
     // a lobbed round: `travelled` counts up in stepShots and nothing can be hit
     // until it passes MORTAR_ARM, which is what carries it over the front rank
     arc: G.arc ? true : false,
@@ -1996,6 +2080,9 @@ function fireGun(w, gun) {
     reach: S.reach,
     depth: boardDepth(w.L),
     sub: !!sub,
+    kit: gun.kit,
+    // who a round that goes through everything has already been through
+    seen: kit?.through ? new Set() : null,
     gun: gun.type,      // which mount fired this — damageSeg/isDeflected check this
     // The color to draw this shot, baked in at fire time rather than read
     // live off the battery every frame — a shot fired while cool must stay
@@ -2011,6 +2098,15 @@ function fireGun(w, gun) {
   shot.mount = mount;          // so a pickup this round claims goes to this gun
   w.shots.push(shot);
   for (const off of offsets) w.shots.push(makeShot(off, true));
+  // a kit's fan leaves every barrel, either side of the round just fired
+  for (let n = 1; n < G.rounds; n++) {
+    const da = kit.spread * Math.ceil(n / 2) * (n % 2 ? 1 : -1);
+    for (const [off, sub] of [[0, false], ...offsets.map(o => [o, true])]) {
+      const s = makeShot(off, sub);
+      s.vx = Math.cos(a0 + da) * spd; s.vy = Math.sin(a0 + da) * spd;
+      w.shots.push(s);
+    }
+  }
 
   // Spread stays an angular fan: it is a power-up that widens your cone, which
   // is a different idea from a barrel that sits alongside the main one.
@@ -2368,8 +2464,8 @@ export function stepPickups(w, dt) {
  *  splice, and indices behind the cursor are the ones already visited. The
  *  direct target is identified by chain *and* index rather than by position: two
  *  craft can share a pixel while a chain is recoiling. */
-function mortarBurst(w, x, y, dmg, hitChain, hitIndex) {
-  const splash = dmg * MORTAR_SPLASH_DMG;
+function mortarBurst(w, x, y, dmg, hitChain, hitIndex, kit) {
+  const splash = dmg * (kit?.splash || MORTAR_SPLASH_DMG), wide = MORTAR_SPLASH_R * (kit?.blast || 1);
   if (!(splash > 0)) return;
   for (let ci = w.chains.length - 1; ci >= 0; ci--) {
     const ch = w.chains[ci];
@@ -2378,7 +2474,7 @@ function mortarBurst(w, x, y, dmg, hitChain, hitIndex) {
       if (ci === hitChain && i === hitIndex) continue;
       const p = segPos(w.path, w.pathLen, ch, i);
       if (p.off) continue;
-      if (Math.hypot(p.x - x, p.y - y) <= MORTAR_SPLASH_R) damageSeg(w, ci, i, splash);
+      if (Math.hypot(p.x - x, p.y - y) <= wide) damageSeg(w, ci, i, splash);
     }
   }
   w.fx.burst(x, y, GUN_TYPES.mortar.col, 10);
@@ -2545,6 +2641,7 @@ export function damageSeg(w, ci, i, dmg, shot) {
   // the ion cannon bypasses entirely at the collision-loop call site instead.
   const K0 = KIND[seg.kind];
   if (K0.railBonus && shot?.gun === 'rail') dmg *= K0.railBonus;
+  if (seg.shorted > 0) dmg *= SHORT_BRITTLE;
 
   /* Range falloff, applied at impact rather than at fire time — `shot.dmg` is
      fixed when the round leaves the barrel, and how far it then flew is only
@@ -2635,8 +2732,9 @@ export function stepChains(w, dt) {
     if (frozen) {
       for (const s of ch.segs) {
         s.flash = Math.max(0, s.flash - dt);
+        if (s.shorted > 0) s.shorted = Math.max(0, s.shorted - dt);
         const K = KIND[s.kind];
-        if (K.regen && s.hp < s.maxhp) s.hp = Math.min(s.maxhp, s.hp + K.regen * dt);
+        if (K.regen && !(s.shorted > 0) && s.hp < s.maxhp) s.hp = Math.min(s.maxhp, s.hp + K.regen * dt);
       }
       continue;
     }
@@ -2655,11 +2753,76 @@ export function stepChains(w, dt) {
     for (const s of ch.segs) {
       s.flash = Math.max(0, s.flash - dt);
       if (s.deflect > 0) s.deflect = Math.max(0, s.deflect - dt);
+      if (s.shorted > 0) s.shorted = Math.max(0, s.shorted - dt);
       const K = KIND[s.kind];
       // regenerators claw back damage, but never past their cap
-      if (K.regen && s.hp < s.maxhp) s.hp = Math.min(s.maxhp, s.hp + K.regen * dt);
+      if (K.regen && !(s.shorted > 0) && s.hp < s.maxhp) s.hp = Math.min(s.maxhp, s.hp + K.regen * dt);
     }
   }
+}
+
+/** Craft an incendiary round has set alight. Walked backwards: a craft that
+ *  burns out leaves the column, and a command ship takes all of it. */
+export function stepBurn(w, dt) {
+  for (let ci = w.chains.length - 1; ci >= 0; ci--) {
+    const segs = w.chains[ci].segs;
+    for (let i = segs.length - 1; i >= 0; i--) {
+      const s = segs[i];
+      if (!s || !(s.burn > 0)) continue;
+      s.burn = Math.max(0, s.burn - dt);
+      const { flash, deflect } = s;
+      const died = damageSeg(w, ci, i, s.burnDps * dt);
+      s.flash = flash; s.deflect = deflect;      // a burn is not a hit: no blink
+      if (died && w.chains[ci]?.segs !== segs) break;
+    }
+  }
+}
+
+/** Do something to craft picked by id, since each death moves the others. */
+function hurtById(w, ids, dmg) {
+  for (const id of ids) {
+    for (let ci = w.chains.length - 1; ci >= 0; ci--) {
+      const i = w.chains[ci].segs.findIndex(s => s.id === id);
+      if (i >= 0) { damageSeg(w, ci, i, dmg); break; }
+    }
+  }
+}
+
+/** What a kit adds when a round lands. `ids` were read before the hit, because
+ *  the craft it hit may be gone by now. */
+function kitLanded(w, kit, seg, at, dmg, near) {
+  if (kit.burns && seg.hp > 0) {
+    // the hotter of the two fires, never both: rapid hits keep it lit, not stacked
+    seg.burnDps = Math.max(seg.burn > 0 ? seg.burnDps : 0, dmg * BURN_SHARE);
+    seg.burn = BURN_TIME;
+  }
+  if (kit.shorts && seg.hp > 0) seg.shorted = SHORT_TIME;
+  if (kit.arcs) {
+    for (const n of near) w.fx.arc?.(at.x, at.y, n.x, n.y);
+    hurtById(w, near.map(n => n.id), dmg * ARC_SHARE);
+  }
+  if (kit.bomblets) {
+    for (const n of near) w.fx.burst(n.x, n.y, GUN_TYPES.mortar.col, 6);
+    hurtById(w, near.map(n => n.id), dmg * BOMBLET_SHARE);
+  }
+}
+
+/** The craft a kit will reach besides the one hit. */
+function kitReach(w, kit, ci, i, at) {
+  const ch = w.chains[ci];
+  if (kit.bomblets) {
+    return kit.bomblets.map(d => i + d).filter(j => ch.segs[j])
+      .map(j => ({ id: ch.segs[j].id, ...segPos(w.path, w.pathLen, ch, j) })).filter(p => !p.off);
+  }
+  if (!kit.arcs) return [];
+  const near = [];
+  w.chains.forEach((c, k) => c.segs.forEach((s, j) => {
+    if (k === ci && j === i) return;
+    const p = c._pos?.[j] || segPos(w.path, w.pathLen, c, j);
+    const d = Math.hypot(p.x - at.x, p.y - at.y);
+    if (!p.off && d <= ARC_RADIUS) near.push({ id: s.id, x: p.x, y: p.y, d });
+  }));
+  return near.sort((a, b) => a.d - b.d).slice(0, kit.arcs);
 }
 
 /** Request fire. Any ready gun shoots now; the request is remembered so guns
@@ -2678,6 +2841,7 @@ export function stepCannon(w, dt, firing) {
   for (const g of b.guns) {
     g.cool = Math.max(0, g.cool - dt);
     g.locked = Math.max(0, g.locked - dt);
+    if (kitOf(g)?.spin) g.spin = clamp((g.spin || 0) + (firing && !g.locked ? dt / SPIN_UP : -dt), 0, 1);
     // each mount cools at its own Chamber tier — a gun you have invested in
     // recovers faster than the one beside it, which is the whole point
     const rate = (g.locked > 0 ? HEAT_COOL_LOCKED : HEAT_COOL) * stats(w, g).cool;
@@ -2790,7 +2954,7 @@ export function stepShots(w, dt) {
       for (let i = ch.segs.length - 1; i >= 0; i--) {
         const seg = ch.segs[i];
         const sp = ch._pos[i];
-        if (sp.off) continue;
+        if (sp.off || p.seen?.has(seg.id)) continue;
         if (Math.hypot(p.x - sp.x, p.y - sp.y) < seg.r + p.r + w.assistR) {
           const heading = segHeading(w.path, w.pathLen, ch, i);
           // the ion cannon bypasses shielded's frontal-arc deflection outright —
@@ -2822,10 +2986,14 @@ export function stepShots(w, dt) {
             dmg *= 1 + CONVERGE_BONUS;
           }
           b.lastHitAt[seg.id] = b.clock;
+          const kit = kitOf({ type: p.gun, kit: p.kit });
+          const near = kit ? kitReach(w, kit, ci, i, sp) : null;
           damageSeg(w, ci, i, dmg, p);
           // a mortar round bursts, so the rank it reached over takes some too
-          if (p.gun === 'mortar') mortarBurst(w, sp.x, sp.y, dmg, ci, i);
-          if (p.pierce > 0) p.pierce--;
+          if (p.gun === 'mortar') mortarBurst(w, sp.x, sp.y, dmg, ci, i, kit);
+          if (kit) kitLanded(w, kit, seg, sp, dmg, near);
+          if (p.seen) p.seen.add(seg.id);
+          else if (p.pierce > 0) p.pierce--;
           else { w.shots.splice(k, 1); hit = true; }
           break outer;
         }
@@ -2898,6 +3066,7 @@ export function step(w, dt, firing = false) {
   stepCannon(w, dt, firing);
   stepPickups(w, dt);
   stepChains(w, dt);
+  stepBurn(w, dt);
   stepSwarm(w, dt);
   stepShots(w, dt);
 

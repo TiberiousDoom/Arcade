@@ -92,13 +92,13 @@ const bomb = (g, x, y, w) => { const h = w * 1.25; for (const k of [.12, .44, .7
 const guns = {
   // hand loaded: big shells stand ready; a side barrel has a clip of its own small ones
   standard: { col: '#e0ad34', reach: 4.65, sub: .6,
-    mount: (g, n) => { leg(g, -2.5, 1.75); leg(g, 2.5, 1.75); box(g, -.95, .55, 1.9, 1.1, lg(g, 0, .5, 0, 1.7, '#6b7680', '#262e35')); vent(g, -.62, .95, 1.24, .5, 3); bolts(g, [[-.8, .72], [.8, .72], [-.8, 1.5], [.8, 1.5]], .07); for (let i = 0; i < 3; i++) shellUp(g, 1.12 + i * .42, 1.82, .36, 1.15); if (n > 1) for (let i = 0; i < 4; i++) shellUp(g, -2.1 + i * .27, 1.82, .22, .72); },
+    mount: (g, n, kit) => { leg(g, -2.5, 1.75); leg(g, 2.5, 1.75); box(g, -.95, .55, 1.9, 1.1, lg(g, 0, .5, 0, 1.7, '#6b7680', '#262e35')); vent(g, -.62, .95, 1.24, .5, 3); bolts(g, [[-.8, .72], [.8, .72], [-.8, 1.5], [.8, 1.5]], .07); if (kit === 'heavy') for (let i = 0; i < 2; i++) shellUp(g, 1.1 + i * .72, 1.82, .62, 1.5); else if (kit === 'scatter') for (let i = 0; i < 6; i++) shellUp(g, 1.1 + i * .25, 1.82, .2, .62); else for (let i = 0; i < 3; i++) shellUp(g, 1.12 + i * .42, 1.82, .36, 1.15); if (n > 1) for (let i = 0; i < 4; i++) shellUp(g, -2.1 + i * .27, 1.82, .22, .72); },
     arm: (g) => { tube(g, -1.75, 0, 1.3, .8, '#6c7883'); box(g, -1.9, -.5, .3, 1, '#2b343c'); tube(g, .4, -.02, 3.6, .46, '#d5a23a'); tube(g, .5, .42, 2, .22, '#c9d2d9'); collar(g, .5, 0, .7, .78); collar(g, 2, 0, .22, .62); tube(g, 3.9, 0, .75, .72, '#59656f'); [4.05, 4.3].forEach(x => box(g, x, -.4, .1, .8, '#05080b')); },
     feed: (g, s) => { const y = s < 0 ? -1.5 : .62; box(g, -1.5, y, 2, .88, '#2b343c'); for (const k of [.06, .46]) { box(g, -1.4, y + k, 1.3, .36, lg(g, 0, y + k, 0, y + k + .36, '#8a651f', '#ffe08a', '#7a5a1c')); poly(g, [[-.1, y + k], [.38, y + k + .18], [-.1, y + k + .36]], '#c3ccd4'); } } },
   // the main gun is belt fed (the belt is drawn between box and receiver); each
   // side barrel carries its own drum
   auto: { col: '#94c94c', reach: 3.4, sub: .64,
-    mount: (g) => { poly(g, [[-1.5, 1.75], [-.9, .3], [.9, .3], [1.5, 1.75]], lg(g, 0, .3, 0, 1.8, '#6b7680', '#1f262c')); box(g, -1.9, 1.6, 3.8, .26, dark); box(g, -1.9, 1.6, 3.8, .06, '#a9b6c0'); hazard(g, -1.2, 1.36, 2.4, .2, 8); bolts(g, [[-1.65, 1.76], [-.6, 1.76], [.6, 1.76], [1.65, 1.76]], .06); box(g, -2.8, .72, 1, .94, '#4e5b34'); box(g, -2.8, .72, 1, .1, '#a6bd72'); box(g, -2.6, 1.06, .6, .1, '#2c351c'); },
+    mount: (g, n, kit) => { poly(g, [[-1.5, 1.75], [-.9, .3], [.9, .3], [1.5, 1.75]], lg(g, 0, .3, 0, 1.8, '#6b7680', '#1f262c')); box(g, -1.9, 1.6, 3.8, .26, dark); box(g, -1.9, 1.6, 3.8, .06, '#a9b6c0'); hazard(g, -1.2, 1.36, 2.4, .2, 8); bolts(g, [[-1.65, 1.76], [-.6, 1.76], [.6, 1.76], [1.65, 1.76]], .06); box(g, -2.8, .72, 1, .94, '#4e5b34'); box(g, -2.8, .72, 1, .1, '#a6bd72'); box(g, -2.6, 1.06, .6, .1, '#2c351c'); if (kit === 'fire') { box(g, -2.8, 1.24, 1, .42, '#8a2f1c'); lamp(g, -2.3, 1.45, .1, '#ffb05a'); } },
     arm: (g) => { tube(g, .3, 0, 2.9, .4, '#a9b6c0'); tube(g, .6, 0, 1.7, .62, '#59656f'); for (let i = 0; i < 6; i++) box(g, .74 + i * .26, -.24, .11, .48, '#12181d'); tube(g, 3, 0, .4, .6, '#59656f'); box(g, 3.14, -.3, .08, .6, '#05080b'); box(g, -1.2, -.7, 1.7, 1.4, lg(g, 0, -.7, 0, .7, '#8aa85a', '#3a4a22')); vent(g, -1, -.36, .6, .7, 4); },
     feed: (g, s) => { disc(g, -.4, s * .95, .74, '#141a10'); disc(g, -.4, s * .95, .64, '#7d9350'); for (let i = 0; i < 6; i++) { const t = i / 6 * TAU; disc(g, -.4 + Math.cos(t) * .4, s * .95 + Math.sin(t) * .4, .13, '#e8c25a'); } disc(g, -.4, s * .95, .13, '#1c2414'); } },
   // solid slugs drop from a magazine over the breech, one magazine per barrel
@@ -108,7 +108,7 @@ const guns = {
     feed: (g, s) => { if (s > 0) rack(g, s); } },
   // loaded from the muzzle: no feed, only bombs that fill the tube
   mortar: { col: '#e0604a', reach: 2.25, sub: .52,
-    mount: (g, n) => { leg(g, -1.9, 1.75); leg(g, 1.9, 1.75); box(g, -2.1, 1.5, 4.2, .36, lg(g, 0, 1.5, 0, 1.86, '#7a868f', '#252d34')); bolts(g, [[-1.8, 1.68], [-1.1, 1.68], [1.1, 1.68], [1.8, 1.68]], .07); bomb(g, 1.72, 1.86, .92); if (n > 1) { bomb(g, -2.72, 1.86, .48); bomb(g, -2.2, 1.86, .48); } },
+    mount: (g, n, kit) => { leg(g, -1.9, 1.75); leg(g, 1.9, 1.75); box(g, -2.1, 1.5, 4.2, .36, lg(g, 0, 1.5, 0, 1.86, '#7a868f', '#252d34')); bolts(g, [[-1.8, 1.68], [-1.1, 1.68], [1.1, 1.68], [1.8, 1.68]], .07); bomb(g, 1.6, 1.86, kit === 'wide' ? 1.25 : .92); if (kit === 'cluster') for (const x of [1.72, 2.06, 2.36]) disc(g, x, 1.32, .13, '#ffb566'); if (n > 1) { bomb(g, -2.72, 1.86, .48); bomb(g, -2.2, 1.86, .48); } },
     arm: (g) => { tube(g, .1, .68, 1.3, .16, '#c9d2d9'); tube(g, -.9, 0, 3, 1.04, '#a04334'); collar(g, -.9, 0, .3, 1.2); collar(g, .7, 0, .28, 1.2); collar(g, 1.85, 0, .34, 1.28); box(g, 2.16, -.42, .07, .84, '#05080b'); },
     feed: () => {} },
   // no rounds: power up from the earth, and one more cable for each side barrel
@@ -117,6 +117,34 @@ const guns = {
     arm: (g) => { tube(g, .2, 0, 2.8, .4, '#8f86a8'); for (let i = 0; i < 6; i++) { const w = 1.25 - i * .09; box(g, .75 + i * .38, -w / 2, .19, w, lg(g, 0, -w / 2, 0, w / 2, '#d9c4ff', '#7a4bd0', '#2a1850')); } disc(g, 3.35, 0, .48, '#e9dcff'); ring(g, 3.35, 0, .48, '#7a4bd0', .1); glow(g, 3.35, 0, 1.5, '#a56cff', .95); },
     feed: (g, s) => { box(g, -.9, -.45, 1.2, .9, lg(g, 0, -.45, 0, .45, '#8f86a8', '#2a2438')); const p = [[-.8, 0], [-1.5, -s * .2], [-1.5, -s * 1.1], [-.6, -s * 1.5]]; seam(g, p, '#2c2440', .3); seam(g, p, '#7d5bb8', .11); } },
 };
+/* Kits: a different barrel, with ammunition at the mount to match (above). */
+const kits = {
+  standard: {
+    heavy: { reach: 4.1, arm: g => { tube(g, -1.75, 0, 1.3, 1, '#6c7883'); box(g, -1.9, -.62, .3, 1.24, '#2b343c'); tube(g, .4, -.02, 3.1, .78, '#d5a23a'); tube(g, .5, .62, 1.8, .24, '#c9d2d9'); collar(g, .5, 0, .7, 1.06); collar(g, 1.9, 0, .26, .96); tube(g, 3.3, 0, .8, 1.1, '#59656f'); [3.5, 3.78].forEach(x => box(g, x, -.6, .12, 1.2, '#05080b')); } },
+    scatter: { reach: 3.6, arm: g => { tube(g, -1.75, 0, 1.3, .8, '#6c7883'); box(g, -1.9, -.5, .3, 1, '#2b343c'); for (const a of [-.16, .16, 0]) { g.save(); g.translate(.5, 0); g.rotate(a); tube(g, 0, 0, 3, .3, '#d5a23a'); collar(g, 2.75, 0, .28, .44); box(g, 3, -.13, .06, .26, '#05080b'); g.restore(); } collar(g, .5, 0, .8, .96); collar(g, 1.6, 0, .24, 1); } },
+  },
+  auto: {
+    spin: { reach: 3.5, arm: g => { for (const y of [-.36, .36, -.12, .12]) tube(g, .3, y, 3.05, .2, '#a9b6c0'); [1, 2.1, 3].forEach(x => { disc(g, x, 0, .02, '#000'); box(g, x, -.54, .2, 1.08, lg(g, 0, -.54, 0, .54, '#8b99a4', '#2b343c')); }); box(g, 3.34, -.46, .06, .92, '#05080b'); box(g, -1.2, -.7, 1.7, 1.4, lg(g, 0, -.7, 0, .7, '#8aa85a', '#3a4a22')); ring(g, -.35, 0, .42, '#1c2414', .16); disc(g, -.35, 0, .16, '#e8c25a'); } },
+    fire: { reach: 3.4, arm: g => { guns.auto.arm(g); tube(g, .5, .52, 1.7, .3, '#8a2f1c'); collar(g, .7, .52, .14, .38); collar(g, 1.9, .52, .14, .38); glow(g, 3.45, 0, .6, '#ff8a3a', .9); } },
+  },
+  rail: {
+    lance: { reach: 5, arm: g => { rack(g, -1); box(g, -1.35, -.5, 1.4, 1, lg(g, 0, -.5, 0, .5, '#7f93a5', '#26323d')); for (let i = 0; i < 4; i++) { box(g, .3 + i * .28, -.56, .16, 1.12, '#c98a4a'); box(g, .3 + i * .28, -.56, .16, .24, '#ffd2a0'); } for (const y of [-.32, .32]) tube(g, .2, y, 4.8, .2, '#a9bccb'); box(g, .2, -.15, 4.7, .3, '#0b2030'); g.save(); g.globalCompositeOperation = 'lighter'; box(g, .3, -.05, 4.6, .1, '#bfe4ff'); g.restore(); for (let i = 0; i < 5; i++) box(g, 1.7 + i * .7, -.48, .14, .96, '#4c5a66'); glow(g, 5, 0, .8, '#7cc7ff', .9); } },
+    slug: { reach: 3.4, arm: g => { rack(g, -1); box(g, -1.35, -.66, 1.5, 1.32, lg(g, 0, -.66, 0, .66, '#7f93a5', '#26323d')); for (const y of [-.52, .52]) tube(g, .1, y, 3.3, .36, '#a9bccb'); box(g, .1, -.32, 3.2, .64, '#0b2030'); for (let i = 0; i < 5; i++) { box(g, .35 + i * .5, -.84, .28, 1.68, '#c98a4a'); box(g, .35 + i * .5, -.84, .28, .34, '#ffd2a0'); } box(g, 3.1, -.8, .3, 1.6, '#4c5a66'); glow(g, 3.4, 0, 1, '#7cc7ff', .9); } },
+  },
+  mortar: {
+    wide: { reach: 2.1, arm: g => { tube(g, .1, .9, 1.2, .18, '#c9d2d9'); tube(g, -.9, 0, 2.8, 1.45, '#a04334'); collar(g, -.9, 0, .34, 1.64); collar(g, .5, 0, .3, 1.62); collar(g, 1.65, 0, .38, 1.72); box(g, 2, -.6, .07, 1.2, '#05080b'); } },
+    cluster: { reach: 2.3, arm: g => { guns.mortar.arm(g); for (const y of [-.36, 0, .36]) disc(g, 2.2, y, .15, '#ffb566'); [0, .3, .6].forEach(x => box(g, x - .3, -.5, .1, 1, '#ffb566')); } },
+  },
+  ion: {
+    arc: { reach: 3.9, arm: g => { tube(g, .2, 0, 2.3, .4, '#8f86a8'); for (let i = 0; i < 4; i++) { const w = 1.25 - i * .09; box(g, .75 + i * .38, -w / 2, .19, w, lg(g, 0, -w / 2, 0, w / 2, '#d9c4ff', '#7a4bd0', '#2a1850')); } for (const y of [-.72, 0, .72]) { seam(g, [[2.4, y * .3], [3.1, y], [3.75, y * .8]], '#8f86a8', .16); disc(g, 3.8, y * .8, .17, '#e9dcff'); } seam(g, [[3.8, -.57], [3.62, -.3], [3.95, -.2], [3.8, 0], [3.62, .25], [3.95, .35], [3.8, .57]], '#fff', .07); glow(g, 3.75, 0, 1.4, '#a56cff', .95); } },
+    short: { reach: 3.5, arm: g => { tube(g, .2, 0, 2.6, .44, '#8f86a8'); for (let i = 0; i < 3; i++) box(g, .8 + i * .5, -.62, .3, 1.24, lg(g, 0, -.62, 0, .62, '#d9c4ff', '#7a4bd0', '#2a1850')); g.beginPath(); g.arc(4.1, 0, 1.5, 2.3, TAU - 2.3); g.strokeStyle = '#120d1e'; g.lineWidth = .42; g.stroke(); g.strokeStyle = '#b9a6e6'; g.lineWidth = .24; g.stroke(); disc(g, 3.3, 0, .24, '#e9dcff'); glow(g, 3.4, 0, 1.4, '#a56cff', .95); } },
+  },
+};
+const armOf = (type, kit) => kits[type]?.[kit] || guns[type];
+/** Every kit that has a drawing, for the test that says every kit must. */
+export const KIT_ART = Object.fromEntries(Object.entries(kits).map(([t, k]) => [t, Object.keys(k)]));
+/** How far a gun reaches from the ball's centre, in ball radii. */
+export const gunReach = (type, kit) => armOf(type, kit).reach;
 /* An open magazine of slugs, sized to pass between the rails. */
 function rack(g, s) { const y = s < 0 ? -2.05 : .6; box(g, -.62, y, .62, 1.45, '#26323d'); for (let i = 0; i < 4; i++) { box(g, -.54, y + .1 + i * .34, .46, .26, '#c3ccd4'); box(g, -.54, y + .1 + i * .34, .12, .26, '#c98a4a'); } }
 
@@ -124,23 +152,23 @@ export const GUN_REACH = Object.fromEntries(Object.entries(guns).map(([k, v]) =>
 
 /** The mount, its shadow and its ready ammunition; `n` barrels decides whether
  *  the small rounds are there too. */
-export function drawMount(g, type, r, n = 1) {
+export function drawMount(g, type, r, n = 1, kit) {
   g.save(); g.scale(r, r);
   g.beginPath(); g.ellipse(0, 1.86, 2.9, .34, 0, 0, TAU); g.fillStyle = 'rgba(3,5,8,.55)'; g.fill();
-  guns[type].mount(g, n);
+  guns[type].mount(g, n, kit);
   g.restore();
 }
 /** The arm at the origin, pointing along +x. `offs` are the extra barrels'
  *  lateral offsets in the same pixels as `r`, read from the engine, so each is
  *  drawn exactly where its rounds leave. */
-export function drawArm(g, type, r, offs = []) {
-  const G = guns[type];
+export function drawArm(g, type, r, offs = [], kit) {
+  const G = guns[type], arm = armOf(type, kit).arm;
   g.save(); g.scale(r, r);
   for (const off of offs) {
     g.save(); g.translate(.1, off / r); g.scale(G.sub * 1.15, G.sub);
-    G.feed(g, Math.sign(off)); G.arm(g); g.restore();
+    G.feed(g, Math.sign(off)); arm(g); g.restore();
   }
-  G.arm(g);
+  arm(g);
   if (offs.length) {
     // the yoke that ties them to the main barrel
     const x = type === 'mortar' ? 1.05 : 1.3, lo = Math.min(0, ...offs) / r, hi = Math.max(0, ...offs) / r;
@@ -170,14 +198,14 @@ function drawBelt(g, r, a) {
 /** A whole gun at the origin, aimed along `a`. `put(name, half, paint)` lets the
  *  shell swap in cached layers; without it everything is drawn. `kick` is how
  *  far the arm is thrown back, 0 to 1. */
-export function drawGun(g, type, r, a, offs = [], { put, locked = false, kick = 0 } = {}) {
+export function drawGun(g, type, r, a, offs = [], { put, locked = false, kick = 0, kit } = {}) {
   const lay = put || ((name, half, paint) => paint(g));
   const n = offs.length + 1, up = Math.cos(a) < 0 ? -1 : 1;
-  lay(`mount:${n}`, r * 3.2, c => drawMount(c, type, r, n));
+  lay(`mount:${n}`, r * 3.2, c => drawMount(c, type, r, n, kit));
   if (type === 'auto') drawBelt(g, r, a);
   g.save(); g.rotate(a); g.scale(1, up); g.translate(-kick * r * .5, 0);   // keep the light on top
   const mine = offs.map(o => o * up);
-  lay(`arm:${mine}`, r * 5.4, c => drawArm(c, type, r, mine));
+  lay(`arm:${mine}`, r * 5.8, c => drawArm(c, type, r, mine, kit));
   g.restore();
   lay(`ball:${locked ? 1 : 0}`, r * 1.8, c => drawGunBall(c, type, r, locked));
 }
@@ -231,6 +259,14 @@ export function drawRounds(g, shots, armAt = 1) {
     else { if (gun === 'ion') { g.globalAlpha = .35; dots(1.9, col); g.globalAlpha = 1; } dots(1, col); dots(.55, '#ffffff'); }
   }
   g.restore();
+}
+/** A craft on fire. Drawn once, then scaled and flickered. */
+export function drawFire(g, r) {
+  for (const [x, h, w] of [[-.42, .7, .3], [.4, .8, .3], [0, 1, .42]]) {
+    poly(g, [[r * (x - w / 2), r * .3], [r * (x - w * .3), -r * h * .4], [r * x, -r * h * .85], [r * (x + w * .35), -r * h * .35], [r * (x + w / 2), r * .3]], '#ff7a2a');
+    poly(g, [[r * (x - w / 4), r * .3], [r * x, -r * h * .45], [r * (x + w / 4), r * .3]], '#ffe08a');
+  }
+  glow(g, 0, 0, r, '#ff8a3a', .7);
 }
 /** A shell burst: smoke with a light in it. Drawn once, then scaled and faded. */
 export function drawPuff(g, r) {

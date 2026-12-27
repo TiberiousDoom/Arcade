@@ -308,6 +308,66 @@ export function addXp(tower, amount) {
   return gained;
 }
 
+/* ---------- kits: the one choice a tower makes for itself ----------
+
+   At `KIT_LEVEL` a tower may take one of two kits, free and for good. Levels
+   and the armory only make numbers bigger; a kit changes what the tower *does*,
+   so two Nodes side by side can have different jobs. It costs nothing because
+   it was already paid for in fighting, and it is final because a choice you can
+   take back is a setting.
+
+   `mul` is applied in `stats`, so what a tower is worth still has one source.
+   The rest are rules, read where they act:
+     targets   fires at this many enemies at once
+     freeze    every Nth pulse stops what it hits (`FREEZE_*`)
+     field     its pulse leaves from the tower and reaches everything in range
+     strips    its mark takes armour and plates off
+     bursts    what it has marked blows up when it dies */
+export const KIT_LEVEL = 5;
+export const KITS = {
+  node: {
+    long:  { name: 'Long gun', blurb: 'Sees much further and hits hard, but fires slowly.', mul: { range: 1.4, dmg: 2.6, rate: 2.3 } },
+    twin:  { name: 'Split fire', blurb: 'Each barrel picks its own enemy. Lighter hits.', mul: { dmg: 0.62 }, targets: 2 },
+  },
+  breaker: {
+    siege: { name: 'Siege shell', blurb: 'One huge shell with a wide blast. Slow to reload.', mul: { dmg: 1.9, splash: 1.35, rate: 1.7 } },
+    triple: { name: 'Triple shell', blurb: 'Three small shells, each at a different enemy.', mul: { dmg: 0.46, splash: 0.85 }, targets: 3 },
+  },
+  coil: {
+    freeze: { name: 'Deep freeze', blurb: 'Every fourth pulse stops what it hits dead.', freeze: 4 },
+    field: { name: 'Wide field', blurb: 'Chills everything in reach at once, less deeply.', slow: 0.36, field: true },
+  },
+  sever: {
+    strip: { name: 'Breach mark', blurb: 'What it marks loses its armour and plates, and takes even more.', strips: true },
+    burst: { name: 'Death mark', blurb: 'What it marks blows up when destroyed.', bursts: true },
+  },
+};
+/** How long a freeze holds, and how long after one before it can take again.
+ *  The gap is what keeps a row of Coils from stopping a Siege for good. */
+export const FREEZE_TIME = 0.8;
+export const FREEZE_GAP = 2.4;
+/** What a stripped target takes, in place of the plain mark's bonus. */
+export const STRIP_BRITTLE = 1.7;
+/** A death mark's blast: this share of the dead enemy's full health, to
+ *  everything this near. */
+export const BURST_SHARE = 0.055;
+export const BURST_RADIUS = 56;
+
+/** The kit a tower has taken, or null. */
+export const kitOf = (tower) => KITS[tower?.type]?.[tower.kit] || null;
+
+/** Has this tower earned a kit it has not chosen yet? */
+export const kitReady = (tower) => !kitOf(tower) && !!KITS[tower.type] && (tower.level || 1) >= KIT_LEVEL;
+
+/** Take a kit. Once only: there is no changing it. */
+export function chooseKit(w, i, kit) {
+  const t = w.towers[i];
+  if (!t || !kitReady(t) || !Object.hasOwn(KITS[t.type], kit)) return false;
+  t.kit = kit;
+  w.fx.build(t.c, t.r);
+  return true;
+}
+
 /* ---------- the armory: per-class upgrades, bought and kept ---------- */
 
 /* Four tracks are open to everyone; the last two are earned.
@@ -485,11 +545,12 @@ export function stats(w, tower) {
   const t = (Math.min(MAX_LEVEL, tower.level || 1) - 1) / (MAX_LEVEL - 1);
   const cls = w?.classUpgrades?.[tower.type] || { dmg: 0, rate: 0, range: 0, splash: 0 };
 
+  const kit = kitOf(tower), mul = kit?.mul || {};
   const grow = (k) => (1 + LEVEL_GAIN[k] * t) * (1 + CLASS_GAIN[k] * cls[k]);
   return {
-    range: b.range * grow('range'),
-    dmg: b.dmg * grow('dmg'),
-    splash: b.splash * grow('splash'),
+    range: b.range * grow('range') * (mul.range || 1),
+    dmg: b.dmg * grow('dmg') * (mul.dmg || 1),
+    splash: b.splash * grow('splash') * (mul.splash || 1),
     /* Carried through rather than derived: the armory has no mark track, so
        these are the class's own numbers. Absent on the classes that do not
        mark, which is what `damageEnemy` tests. */
@@ -502,8 +563,8 @@ export function stats(w, tower) {
        Veterancy multiplies earned XP by. */
     chainEvery: chainEvery(cls.chain || 0),
     xpMult: 1 + CLASS_GAIN.veterancy * (cls.veterancy || 0),
-    rate: b.rate / grow('rate'),
-    slow: b.slow,
+    rate: b.rate / grow('rate') * (mul.rate || 1),
+    slow: kit?.slow ?? b.slow,
     slowDur: b.slowDur,
   };
 }
@@ -1026,10 +1087,16 @@ export const GROUP_OVERLAP = 0.55;
  *  Past `LATE_FROM` the difficulty's own `late` multiplies on top, because by
  *  then towers are levelling and the armory is being bought, and both compound. */
 export const LATE_FROM = 15;
+/** Kits are free strength: a full set was measured at about 50% more enemy
+ *  health for the same leaks. Towers start earning them near wave 12 and most
+ *  have one by the thirties, so health climbs over the same stretch, and gives
+ *  back only part of it. Choosing has to leave a player ahead. */
+export const KIT_FROM = 12;
+export const kitHealth = (wave) => 1 + Math.min(0.3, 0.015 * Math.max(0, wave - KIT_FROM));
 export function hpScale(wave, difficulty = DEFAULT_DIFFICULTY, routeIndex = 0) {
   const late = 1 + diffOf(difficulty).late * (routeIndex >= SHORT_ROADS ? SHORT_ROAD_LATE : 1)
     * Math.max(0, wave - LATE_FROM);
-  const base = (1 + (wave - 1) * 0.12 + past5(wave) * 0.08) * diffOf(difficulty).hp * late;
+  const base = (1 + (wave - 1) * 0.12 + past5(wave) * 0.08) * diffOf(difficulty).hp * late * kitHealth(wave);
   return isSurgeWave(wave) ? base * SURGE_HP : base;
 }
 
@@ -1345,8 +1412,24 @@ export function enemyPos(w, e) {
   return atS(w.path, w.pathLen, e.dist);
 }
 
-/** The enemy a tower should fire at, according to its `priority`. Each mode is
- *  just a different score to maximise over whatever is in range. */
+/** What a tower should fire at, best first, according to its `priority`. Each
+ *  mode is just a different score over whatever is in range. */
+function acquireAll(w, tower) {
+  const c = cellCenter(w.L, tower.c, tower.r);
+  const range = stats(w, tower).range;
+  const mode = tower.priority || 'first';
+  const found = [];
+  for (const e of w.enemies) {
+    if (e.hp <= 0) continue;
+    const p = enemyPos(w, e);
+    if (Math.hypot(p.x - c.x, p.y - c.y) > range) continue;
+    found.push([mode === 'last' ? -e.dist : mode === 'strongest' ? e.hp : e.dist, e]);
+  }
+  return found.sort((a, b) => b[0] - a[0]).map(f => f[1]);
+}
+
+/** The one it wants most. Kept apart from the list because this runs for every
+ *  tower every frame, and sorting there would be waste. */
 function acquire(w, tower) {
   const c = cellCenter(w.L, tower.c, tower.r);
   const range = stats(w, tower).range;
@@ -1408,21 +1491,37 @@ function fireTower(w, tower, target) {
   const s = stats(w, tower);
   const tc = cellCenter(w.L, tower.c, tower.r);
   const forks = chainShot(w, tower);
+  const kit = kitOf(tower);
+  /* A kit that fires at several enemies at once. With fewer of them than
+     barrels, the spare rounds go to the ones there are. */
+  const all = kit?.targets ? acquireAll(w, tower) : null;
+  const targets = all?.length ? Array.from({ length: kit.targets }, (_, i) => all[i % all.length]) : [target];
 
   /* A projectile tower resolves nothing here. The stat line is captured at the
      muzzle — the shot is worth what the tower was when it fired, not what it
      is when the round lands — and everything else waits for `stepSlugs`. */
   if (TOWER_TYPES[tower.type].projectile) {
-    const p = enemyPos(w, target);
-    // the fork rides on the round rather than leaving with it: a Breaker
-    // resolves nothing until its slug arrives, forks included
-    w.slugs.push({ x: tc.x, y: tc.y, tx: p.x, ty: p.y, target, s, src: tower, type: tower.type, forks });
+    targets.forEach((e, i) => {
+      const p = enemyPos(w, e);
+      // the fork rides on the round rather than leaving with it: a Breaker
+      // resolves nothing until its slug arrives, forks included
+      w.slugs.push({ x: tc.x, y: tc.y, tx: p.x, ty: p.y, target: e, s, src: tower, type: tower.type, kit: tower.kit, forks: forks && !i });
+    });
     w.fx.launch(tc.x, tc.y, tower.type);
     return;
   }
 
-  w.fx.shot(tc.x, tc.y, target, tower.type);
-  detonate(w, tower, target, s, enemyPos(w, target), forks);
+  if (kit?.freeze) tower.pulse = ((tower.pulse || 0) + 1) % kit.freeze;
+  if (kit?.field) {
+    // the pulse leaves from the tower itself, so its reach is the blast
+    w.fx.field?.(tc.x, tc.y, s.range, tower.type);
+    detonate(w, tower, target, { ...s, splash: s.range }, tc, forks);
+    return;
+  }
+  targets.forEach((e, i) => {
+    w.fx.shot(tc.x, tc.y, e, tower.type, tower.kit);
+    detonate(w, tower, e, s, enemyPos(w, e), forks && !i);
+  });
 }
 
 /** The second target a fork jumps to: the nearest live enemy to the first,
@@ -1516,9 +1615,9 @@ function damageEnemy(w, e, dmg, s, isSplash = false, src = null) {
      worked on by both. Read *before* this hit's own mark is stamped, same rule
      as the slow — a Sever sets a target up for what shoots it next, not for
      its own 3 damage. */
-  if (e.marked > 0) dmg *= MARK_BRITTLE;
+  if (e.marked > 0) dmg *= e.stripped > 0 ? STRIP_BRITTLE : MARK_BRITTLE;
   if (isSplash && T.splashResist) dmg *= (1 - T.splashResist);
-  if (T.armor) dmg = Math.max(MIN_DAMAGE, dmg - T.armor);
+  if (T.armor && !(e.stripped > 0)) dmg = Math.max(MIN_DAMAGE, dmg - T.armor);
 
   /* A plate stops one hit whole, then it is gone. A slow or a mark on that hit
      still lands, or Coil and Sever would be locked out of setting it up. */
@@ -1545,6 +1644,13 @@ function damageEnemy(w, e, dmg, s, isSplash = false, src = null) {
      resists it — that is the point of the class, since Phase's `slowImmune` is
      what puts it outside Coil's reach. */
   if (s && s.mark && e.hp > 0) e.marked = Math.max(e.marked || 0, s.markDur || MARK_DUR);
+  const kit = src && kitOf(src);
+  if (kit?.strips && e.hp > 0) { e.stripped = Math.max(e.stripped || 0, s.markDur); e.plates = 0; }
+  // a mark set earlier outlives this hit; one that kills outright counts too
+  if (kit?.bursts) e.doomed = Math.max(e.doomed || 0, s.markDur);
+  if (kit?.freeze && !src.pulse && e.hp > 0 && !T.slowImmune && !(e.thaw > 0)) {
+    e.frozen = FREEZE_TIME; e.thaw = FREEZE_TIME + FREEZE_GAP;
+  }
 
   // a slowing tower stamps its strength and refreshes the timer — unless the
   // target is insulated, in which case Coil is simply the wrong pick here
@@ -1602,6 +1708,11 @@ export function step(w, dt) {
     if (e.slow > 0) { e.slow = Math.max(0, e.slow - dt); }
     if (e.marked > 0) e.marked = Math.max(0, e.marked - dt);
     if (e.healed > 0) e.healed = Math.max(0, e.healed - dt);
+    if (e.stripped > 0) e.stripped = Math.max(0, e.stripped - dt);
+    if (e.doomed > 0) e.doomed = Math.max(0, e.doomed - dt);
+    if (e.thaw > 0) e.thaw = Math.max(0, e.thaw - dt);
+    // frozen solid: no ground covered and nothing let out
+    if (e.frozen > 0) { e.frozen = Math.max(0, e.frozen - dt); continue; }
 
     if (e.stopFor > 0) {           // halted, unloading — no forward progress
       e.stopFor = Math.max(0, e.stopFor - dt);
@@ -1663,6 +1774,15 @@ export function step(w, dt) {
       w.score += ENEMY_TYPES[e.type].bounty;
       const p = enemyPos(w, e);
       w.fx.kill(p.x, p.y, e.type);
+      if (e.doomed > 0) {
+        w.fx.burst?.(p.x, p.y, BURST_RADIUS);
+        for (const o of w.enemies) {
+          if (o === e || o.hp <= 0) continue;
+          const q = enemyPos(w, o);
+          // splash, so what shrugs off a blast shrugs off this one
+          if (Math.hypot(q.x - p.x, q.y - p.y) <= BURST_RADIUS) damageEnemy(w, o, e.maxhp * BURST_SHARE, { slow: 0 }, true);
+        }
+      }
       /* A deployer spills half a batch where it dies, so destroying one is
          never simply free — killing it deep in your defenses hands you the
          cargo somewhere awkward. Safe inside this backward loop: pushes land
@@ -1765,11 +1885,12 @@ export function snapshot(w) {
     early: w.early.map(b => ({ wave: b.wave, pay: b.pay })),
     towers: w.towers.map(t => ({
       c: t.c, r: t.r, type: t.type, level: t.level, xp: t.xp,
-      priority: t.priority, cool: t.cool,
+      priority: t.priority, cool: t.cool, kit: t.kit,
     })),
     enemies: w.enemies.map(e => ({
       type: e.type, dist: e.dist, hp: e.hp, maxhp: e.maxhp, speed: e.speed, r: e.r,
       slow: e.slow, slowStrength: e.slowStrength, marked: e.marked,
+      stripped: e.stripped, doomed: e.doomed, frozen: e.frozen, thaw: e.thaw,
       // the wave it belongs to (the win asks), and a deployer's clock
       wave: e.wave, deployIn: e.deployIn, stopFor: e.stopFor, plates: e.plates,
     })),
@@ -1824,6 +1945,8 @@ export function hydrate(w, snap) {
     xp: t.xp ?? 0,
     priority: PRIORITIES.includes(t.priority) ? t.priority : 'first',
     cool: t.cool || 0, aim: null,
+    // a kit this build does not have is simply a choice still to make
+    kit: Object.hasOwn(KITS[t.type], t.kit ?? '') ? t.kit : undefined,
   }));
   w.enemies = snap.enemies.map(e => ({ ...e, healed: 0, marked: e.marked || 0 }));
   /* Rounds in flight are deliberately not saved: they point at enemy objects,

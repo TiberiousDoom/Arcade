@@ -927,3 +927,61 @@ test('the game-over banner renders', async () => {
   g.frame(1000);
   assert.deepEqual(g.errors, [], 'drawing a finished game threw');
 });
+
+test('a tower with a kit waiting offers both in its popup, and taking one is final', async () => {
+  const g = await bootAndStart(SHELL, seasoned());
+  const { world, E, window: w } = g;
+  const doc = w.document, cv = doc.getElementById('cv');
+  world.components = 9999;
+  let built = false;
+  for (let r = 0; r < world.L.ROWS && !built; r++)
+    for (let c = 0; c < world.L.COLS && !built; c++) built = E.buildTower(world, c, r, 'breaker');
+  const t = world.towers[0], at = E.cellCenter(world.L, t.c, t.r);
+  const press = () => { for (const k of ['pointerdown', 'pointerup']) cv.dispatchEvent(new w.PointerEvent(k, { clientX: at.x, clientY: at.y, bubbles: true })); };
+  press(); await wait(30);
+  assert.equal(doc.querySelector('#tsel .kit'), null, 'nothing to choose yet');
+  assert.ok(doc.getElementById('tsel').textContent.includes(`L${E.KIT_LEVEL}`), 'but it says when');
+  press(); await wait(30);
+  t.level = E.KIT_LEVEL;
+  g.frame(5000);                                   // the badge draws
+  if (!doc.getElementById('tsel').classList.contains('on')) { press(); await wait(30); }
+  else { press(); await wait(30); press(); await wait(30); }
+  const buttons = [...doc.querySelectorAll('#tsel .kit button')];
+  assert.deepEqual(buttons.map(b => b.querySelector('b').textContent), Object.values(E.KITS.breaker).map(K => K.name));
+  tap(w, buttons[1]); await wait(30);
+  assert.equal(t.kit, 'triple');
+  assert.equal(doc.querySelector('#tsel .kit'), null);
+  assert.ok(doc.getElementById('tsel').textContent.includes(E.KITS.breaker.triple.name));
+  assert.deepEqual(g.errors, []);
+});
+
+test('every kit has its own drawing, and fights on a real board', async () => {
+  const Art = await import('./art.js');
+  const g = await bootAndStart(SHELL, { ...swept(), layers: true });
+  const { world, E } = g;
+  assert.deepEqual(Art.KIT_ART, Object.fromEntries(Object.entries(E.KITS).map(([t, k]) => [t, Object.keys(k)])));
+  world.components = 1e6; world.wave = 24;
+  const kits = Object.entries(E.KITS).flatMap(([t, k]) => Object.keys(k).map(kit => [t, kit]));
+  // beside the road, nearest the landing first, so every one has something to shoot
+  const spots = [];
+  for (let d = 0; d < world.pathLen; d += 20) {
+    const p = E.atS(world.path, world.pathLen, d);
+    const { c, r } = E.cellAt(world.L, p.x, p.y);
+    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) spots.push([c + dc, r + dr]);
+  }
+  for (const [type, kit] of kits) {
+    assert.ok(spots.some(([c, r]) => E.buildTower(world, c, r, type)), type);
+    const t = world.towers.at(-1);
+    t.level = E.KIT_LEVEL;
+    assert.ok(E.chooseKit(world, world.towers.length - 1, kit), kit);
+  }
+  E.startWave(world);
+  let seen = {};
+  for (let i = 0, now = 1000; i < 900; i++) {
+    world.integrity = 20;
+    g.frame(now += 33);
+    for (const e of world.enemies) for (const k of ['frozen', 'stripped', 'doomed', 'slow']) if (e[k] > 0) seen[k] = true;
+  }
+  assert.deepEqual(Object.keys(seen).sort(), ['doomed', 'frozen', 'slow', 'stripped'], 'every cue came up and was drawn');
+  assert.deepEqual(g.errors, []);
+});

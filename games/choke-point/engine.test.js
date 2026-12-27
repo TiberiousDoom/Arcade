@@ -2289,3 +2289,153 @@ test('a restored run keeps wave tags and a deployer\'s clock', () => {
   assert.equal(back.wave, tank.wave);
   assert.equal(r.spawnQueue[0].wave, w.spawnQueue[0].wave);
 });
+
+/* ---------- kits ---------- */
+
+/** A tower of `type` at the kit level, with `kit` taken. */
+const kitted = (type, kit, level = E.KIT_LEVEL) => {
+  const w = E.createWorld();
+  for (const k of E.TOWER_KEYS) w.unlocked.classes[k] = true;
+  const { c, r } = overlook(w, type, 60);
+  w.components = 1e6;
+  assert.ok(E.buildTower(w, c, r, type));
+  const t = w.towers[0];
+  t.level = level;
+  if (kit) assert.ok(E.chooseKit(w, 0, kit), `${type} takes ${kit}`);
+  return { w, t };
+};
+/** Put enemies at these distances along the road, standing still. */
+const stand = (w, type, dists, hp = 1e6) => dists.map(dist => {
+  const e = { type, dist, hp, maxhp: hp, speed: 0, r: 12, slow: 0, wave: 1 };
+  w.enemies.push(e);
+  return e;
+});
+/** Distances along the road inside a tower's reach, `gap` apart. */
+const inReach = (w, t, n, gap = 30) => {
+  const c = E.cellCenter(w.L, t.c, t.r), reach = E.stats(w, t).range - 6, out = [];
+  for (let d = 0; d < w.pathLen && out.length < n; d += gap) {
+    const p = E.atS(w.path, w.pathLen, d);
+    if (Math.hypot(p.x - c.x, p.y - c.y) < reach) out.push(d);
+  }
+  assert.equal(out.length, n, 'the tower overlooks that much road');
+  return out;
+};
+
+test('a kit is earned by level, taken once, and only from its own class', () => {
+  const { w, t } = kitted('node', null, E.KIT_LEVEL - 1);
+  assert.equal(E.kitReady(t), false);
+  assert.equal(E.chooseKit(w, 0, 'long'), false, 'too green');
+  t.level = E.KIT_LEVEL;
+  assert.equal(E.kitReady(t), true);
+  assert.equal(E.chooseKit(w, 0, 'siege'), false, 'a Breaker kit');
+  assert.equal(E.chooseKit(w, 0, 'toString'), false);
+  const had = w.components;
+  assert.equal(E.chooseKit(w, 0, 'long'), true);
+  assert.equal(w.components, had, 'and it is free');
+  assert.equal(E.kitReady(t), false);
+  assert.equal(E.chooseKit(w, 0, 'twin'), false, 'for good');
+  assert.equal(t.kit, 'long');
+});
+
+test('every class has exactly two kits, and they say what they do', () => {
+  assert.deepEqual(Object.keys(E.KITS).sort(), [...E.TOWER_KEYS].sort());
+  for (const kits of Object.values(E.KITS)) {
+    assert.equal(Object.keys(kits).length, 2);
+    for (const K of Object.values(kits)) assert.ok(K.name && K.blurb.length < 75, K.name);
+  }
+});
+
+test('a Long gun reaches further and hits harder, more slowly', () => {
+  const at = (kit) => E.stats(null, { type: 'node', level: 5, kit });
+  assert.ok(at('long').range > at().range && at('long').dmg > at().dmg && at('long').rate > at().rate);
+});
+
+test('Split fire hits two enemies at once, or one of them twice', () => {
+  const { w, t } = kitted('node', 'twin');
+  const [a, b] = stand(w, 'load', inReach(w, t, 2, 40));
+  E.step(w, 1 / 60);
+  assert.ok(a.hp < 1e6 && b.hp < 1e6);
+  const solo = kitted('node', 'twin');
+  const [c] = stand(solo.w, 'load', inReach(solo.w, solo.t, 1));
+  E.step(solo.w, 1 / 60);
+  const each = E.stats(solo.w, solo.t).dmg;
+  assert.ok(Math.abs(1e6 - c.hp - each * 2) < 1e-6);
+});
+
+test('a Triple shell sends three rounds to three enemies', () => {
+  const { w, t } = kitted('breaker', 'triple');
+  const es = stand(w, 'load', inReach(w, t, 3, 30));
+  E.step(w, 1 / 60);
+  assert.equal(new Set(w.slugs.map(g => g.target)).size, 3);
+  assert.ok(es.every(e => w.slugs.some(g => g.target === e)));
+});
+
+test('a Deep freeze stops an enemy, then has to wait before it can again', () => {
+  const { w, t } = kitted('coil', 'freeze');
+  const [e] = stand(w, 'surge', inReach(w, t, 1));
+  e.speed = 5;
+  let frozen = 0, runs = 0, was = false, held = 0;
+  for (let i = 0; i < 60 * 12; i++) {
+    const d = e.dist;
+    e.dist = d; E.step(w, 1 / 60);
+    if (e.frozen > 0) { frozen++; if (was) held = Math.max(held, e.dist - d); }
+    if (e.frozen > 0 && !was) runs++;
+    was = e.frozen > 0;
+  }
+  assert.ok(runs >= 2, 'more than once');
+  assert.equal(held, 0, 'it does not move while frozen');
+  assert.ok(frozen / 60 <= runs * E.FREEZE_TIME + .1 && frozen / (60 * 12) < .4, 'and is never held for good');
+});
+
+test('nothing insulated can be frozen', () => {
+  const { w, t } = kitted('coil', 'freeze');
+  const [e] = stand(w, 'phase', inReach(w, t, 1));
+  for (let i = 0; i < 600; i++) E.step(w, 1 / 60);
+  assert.ok(!(e.frozen > 0) && !(e.thaw > 0));
+});
+
+test('a Wide field chills everything in reach', () => {
+  const { w, t } = kitted('coil', 'field');
+  const es = stand(w, 'surge', inReach(w, t, 5, 25));
+  E.step(w, 1 / 60);
+  assert.ok(es.every(e => e.slow > 0));
+  assert.ok(es[0].slowStrength < E.TOWER_TYPES.coil.base.slow, 'less deeply');
+});
+
+test('a Breach mark takes plates and armour off', () => {
+  const { w, t } = kitted('sever', 'strip');
+  const [brick] = stand(w, 'brick', inReach(w, t, 1));
+  brick.plates = 8;
+  E.step(w, 1 / 60);
+  assert.equal(brick.plates, 0);
+  assert.ok(brick.stripped > 0 && brick.marked > 0);
+});
+
+test('a Death mark blows up what it marked, onto what is near', () => {
+  const { w, t } = kitted('sever', 'burst');
+  const [d] = inReach(w, t, 1);
+  const [a, b, far] = stand(w, 'load', [d, d + 20, d + 400]);
+  a.maxhp = 1000; a.hp = .001;
+  t.cool = 99; a.doomed = 1;
+  a.hp = 0; E.step(w, 1 / 60);
+  assert.ok(!w.enemies.includes(a));
+  assert.ok(b.hp < 1e6, 'the neighbour is hurt');
+  assert.equal(far.hp, 1e6, 'one down the road is not');
+});
+
+test('a kit survives a save, a move, and a build that no longer has it', () => {
+  const { w } = kitted('node', 'long');
+  const snap = JSON.parse(JSON.stringify(E.snapshot(w)));
+  const back = E.createWorld();
+  assert.ok(E.hydrate(back, snap));
+  assert.equal(back.towers[0].kit, 'long');
+  snap.towers[0].kit = 'gone';
+  assert.ok(E.hydrate(back, snap));
+  assert.equal(E.kitReady(back.towers[0]), true, 'it may simply choose again');
+});
+
+test('health climbs over the stretch where kits arrive, and gives back only part of them', () => {
+  assert.equal(E.kitHealth(E.KIT_FROM), 1);
+  assert.ok(E.kitHealth(25) > 1.1);
+  assert.ok(E.kitHealth(200) <= 1.3, 'a full set is worth about 1.5');
+});
