@@ -120,7 +120,7 @@
      color already imply, and that height comes straight off the board under
      `fillWidth`. The help panel still carries the full description. */
   @media (max-width:560px){
-    .pick{min-height:56px;padding:8px 9px;flex-direction:row;align-items:baseline;gap:6px}
+    .pick{min-height:56px;padding:8px 9px;justify-content:center;gap:5px}
     .pick .blurb{display:none}
   }
   /* Four names and four prices across a narrow phone. The type name is the
@@ -400,6 +400,7 @@ import * as E from './engine.js';
 import { makeFit } from '../../shared/fit.js';
 import { makeFx } from '../../shared/fx.js';
 import { glowStroke, glowDot, inkDot, extrudeDisc, cube, dim, GLOW_PASSES_CHEAP } from '../../shared/glow.js';
+import { makeBackdrop, seeded } from '../../shared/backdrop.js';
 import { best, submit } from '../../shared/scores.js';
 import { recordProgress, progress as cabinetBest } from '../../shared/unlocks.js';
 import { saveRun, loadRun, clearRun } from '../../shared/resume.js';
@@ -1809,8 +1810,7 @@ const C = () => world.L.CELL;
    for. */
 function draw() {
   ctx.clearRect(0, 0, W, H);
-  drawGrid();
-  drawPath();
+  backdrop(world.routeIndex, paintGround);
   drawCore();
   // where a pending move may land, drawn under the towers so the marks read as
   // being on the board rather than floating over it
@@ -1831,6 +1831,13 @@ function draw() {
      and drops the depth that only reads when there is room to see it. */
   crowded = world.enemies.length > (crowded ? CROWD_OFF : CROWD_ON);
   for (let i = 0; i < world.towers.length; i++) drawTower(world.towers[i]);
+  // where they come in: a breach that opens while a column is arriving
+  if (world.enemies.some(e => e.dist < 70)) {
+    const a = world.path[0], beat = reduce ? .7 : .55 + .35 * Math.abs(Math.sin(performance.now() / 130));
+    for (const r of [.34, .52]) {
+      glowStroke(ctx, c => c.arc(a.x, a.y, C() * r, 0, TAU), '#e0503c', 2, GLOW_PASSES_CHEAP, beat);
+    }
+  }
   for (let i = 0; i < world.enemies.length; i++) drawEnemy(world.enemies[i], epos[i]);
   drawSlugs();
   drawBeams();
@@ -1882,46 +1889,101 @@ function drawTowerRange(t) {
   ctx.setLineDash([]);
 }
 
-function drawGrid() {
-  const cell = C();
-  ctx.strokeStyle = 'rgba(35,56,63,.5)'; ctx.lineWidth = 1;
-  ctx.beginPath();
-  for (let c = 1; c < world.L.COLS; c++) { ctx.moveTo(c * cell + .5, 0); ctx.lineTo(c * cell + .5, H); }
-  for (let r = 1; r < world.L.ROWS; r++) { ctx.moveTo(0, r * cell + .5); ctx.lineTo(W, r * cell + .5); }
-  ctx.stroke();
-  glowStroke(ctx, c => c.rect(1.5, 1.5, W - 3, H - 3), '#2b4d70', 1, GLOW_PASSES_CHEAP, .6);
+/* The battlefield: broken earth, shell craters, cracks and loose rock, with
+   the road they advance along churned into it. This is a ground war, so
+   nothing here is a trace or a circuit. Painted once per circuit into the
+   backdrop, road and build grid included.
+
+   Low contrast on purpose, and no squares in the rubble: a square means an
+   invader everywhere in this game. */
+const backdrop = makeBackdrop(ctx, W, H);
+
+function paintGround(g) {
+  const rnd = seeded(101 + world.routeIndex * 17), cell = C();
+  g.fillStyle = '#1e1811';
+  g.fillRect(0, 0, W, H);
+  const blob = (x, y, r, fill) => {
+    // an irregular patch: a polygon with a ragged radius
+    g.fillStyle = fill;
+    g.beginPath();
+    for (let i = 0; i < 9; i++) {
+      const a = i / 9 * TAU, k = r * (.6 + rnd() * .6);
+      g[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * k, y + Math.sin(a) * k * .75);
+    }
+    g.closePath(); g.fill();
+  };
+  for (let i = 0; i < 60; i++) {
+    blob(rnd() * W, rnd() * H, 24 + rnd() * 80,
+      ['rgba(66,50,30,.22)', 'rgba(12,9,6,.28)', 'rgba(56,58,34,.16)'][i % 3]);
+  }
+  for (let i = 0; i < 2600; i++) {                        // grit
+    g.fillStyle = rnd() < .5 ? 'rgba(150,122,86,.20)' : 'rgba(0,0,0,.30)';
+    const d = 1 + rnd() * 1.8;
+    g.fillRect(rnd() * W, rnd() * H, d, d);
+  }
+  g.lineWidth = 1.2; g.strokeStyle = 'rgba(0,0,0,.45)';   // cracks
+  for (let i = 0; i < 16; i++) {
+    let x = rnd() * W, y = rnd() * H, a = rnd() * TAU;
+    g.beginPath(); g.moveTo(x, y);
+    for (let k = 0; k < 5; k++) {
+      a += (rnd() - .5) * 1.4;
+      x += Math.cos(a) * 14; y += Math.sin(a) * 14;
+      g.lineTo(x, y);
+    }
+    g.stroke();
+  }
+  for (let i = 0; i < 13; i++) {                          // craters
+    const x = rnd() * W, y = rnd() * H, r = 9 + rnd() * 22;
+    g.fillStyle = 'rgba(8,6,4,.62)';
+    g.beginPath(); g.ellipse(x, y, r, r * .66, 0, 0, TAU); g.fill();
+    g.lineWidth = 2.5;
+    g.strokeStyle = 'rgba(146,114,74,.38)';                // the lit far lip
+    g.beginPath(); g.ellipse(x, y, r, r * .66, 0, .15, Math.PI - .15); g.stroke();
+    g.strokeStyle = 'rgba(0,0,0,.45)';
+    g.beginPath(); g.ellipse(x, y, r, r * .66, 0, Math.PI + .15, TAU - .15); g.stroke();
+    for (let k = 0; k < 6; k++) {                          // thrown earth
+      const a = rnd() * TAU, d = r * (1.2 + rnd() * .8);
+      blob(x + Math.cos(a) * d, y + Math.sin(a) * d * .66, 2 + rnd() * 3, 'rgba(120,94,62,.45)');
+    }
+  }
+  for (let i = 0; i < 46; i++) {                          // rocks
+    const x = rnd() * W, y = rnd() * H, r = 2.5 + rnd() * 6;
+    blob(x + 2, y + 3, r, 'rgba(0,0,0,.45)');
+    blob(x, y, r, 'rgba(98,84,66,.85)');
+  }
+  // the build grid, faint: needed for placing, not part of the landscape
+  g.strokeStyle = 'rgba(190,160,115,.09)'; g.lineWidth = 1;
+  g.beginPath();
+  for (let c = 1; c < world.L.COLS; c++) { g.moveTo(c * cell + .5, 0); g.lineTo(c * cell + .5, H); }
+  for (let r = 1; r < world.L.ROWS; r++) { g.moveTo(0, r * cell + .5); g.lineTo(W, r * cell + .5); }
+  g.stroke();
+  paintRoad(g);
+  g.strokeStyle = 'rgba(146,114,74,.45)'; g.lineWidth = 2;
+  g.strokeRect(1, 1, W - 2, H - 2);
 }
 
-/* The circuit itself: a dark trace with lit edges, so it reads as an etched
-   channel the surges run along rather than as a painted stripe. Kept dim on
-   purpose — it is the largest thing on the board and must not compete with the
-   towers and enemies, which are what you actually look at. */
-function drawPath() {
-  const p = world.path;
-  const trace = (c) => {
-    c.moveTo(p[0].x, p[0].y);
-    for (let i = 1; i < p.length; i++) c.lineTo(p[i].x, p[i].y);
+/* The road: a raised bank of spoil, the churned bed, and two ruts where
+   column after column has passed. Painted normally, so it sits under
+   everything and never competes with the towers and enemies. */
+function paintRoad(g) {
+  const p = world.path, cell = C();
+  const stroke = (width, col, dash = []) => {
+    g.lineWidth = width; g.strokeStyle = col; g.setLineDash(dash);
+    g.beginPath();
+    g.moveTo(p[0].x, p[0].y);
+    for (let i = 1; i < p.length; i++) g.lineTo(p[i].x, p[i].y);
+    g.stroke();
   };
-  ctx.save();
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  // a wide additive band first — this becomes the lit fringe once the channel
-  // is painted back over the middle of it. Widened and brightened from the
-  // first pass: the borders should read as genuinely glowing, not just tinted.
-  glowStroke(ctx, trace, '#4a8fd6', C() * .82, [[1, .32]]);
-  /* ...and the channel itself painted NORMALLY on top. It has to be
-     source-over: additive compositing cannot darken, so an earlier attempt to
-     lay a dark inner stroke additively brightened the channel instead and left
-     the path glowing like a lit ribbon — the largest, loudest thing on a board
-     where it should be the quietest. Darker than before, so the center reads
-     as genuinely black rather than dark blue. */
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.strokeStyle = '#050a0d';
-  ctx.lineWidth = C() * .6;
-  ctx.beginPath(); trace(ctx); ctx.stroke();
-  ctx.restore();
-  // No dashed center line any more — the glowing borders alone read as a
-  // channel, and the dashes fought the "even darker center" the border glow
-  // is meant to set up.
+  g.save();
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  stroke(cell * .86, 'rgba(10,7,4,.55)');
+  stroke(cell * .76, '#65492e');              // bank
+  stroke(cell * .64, '#2e2115');              // bed
+  stroke(cell * .40, '#160e08');              // the two ruts…
+  stroke(cell * .24, '#2e2115');              // …and the crown between them
+  stroke(cell * .38, 'rgba(120,92,60,.28)', [3, 13]);   // tread marks
+  stroke(cell * .22, '#2e2115');
+  g.restore();
 }
 
 function drawCore() {

@@ -57,7 +57,8 @@
 import * as E from './engine.js';
 import { makeFit } from '../../shared/fit.js';
 import { makeFx } from '../../shared/fx.js';
-import { glowStroke, glowDot, inkDot, cube, GLOW_PASSES_CHEAP, DOT_PASSES_CHEAP } from '../../shared/glow.js';
+import { makeBackdrop, seeded, fadeSides } from '../../shared/backdrop.js';
+import { glowStroke, shadeSphere, glowDot, inkDot, cube, GLOW_PASSES_CHEAP, DOT_PASSES_CHEAP } from '../../shared/glow.js';
 import { best, submit } from '../../shared/scores.js';
 import { saveRun, loadRun, clearRun } from '../../shared/resume.js';
 import { makeAudio } from '../../shared/audio.js';
@@ -261,7 +262,8 @@ function sync() {
    Everything from here to the end marker is the game's drawing, and the art
    bench builds itself from exactly this text — so it depends only on: ctx, W,
    H, L, world, gfx, prefs, reduce, aim, E, TAU and the glow.js primitives.
-   Keep it that way, or the bench stops building. */
+   Keep it that way, or the bench stops building.
+   Scenery uses shared/backdrop.js, which the bench lifts too. */
 const COL = {
   warhead: '#e0503c',       // the invaders' red, as in the other games
   warn: '#ffd2a0',          // a warhead about to split runs hot
@@ -286,7 +288,7 @@ const INT_TRAIL = 150;
    finer than a 9px cube can show. The live path stays as the fallback for any
    environment without a second canvas — the render harness is one, so the
    tests exercise the live path, as Choke Point's do. */
-const CUBE = 9, CUBE_PAD = 16, CUBE_STEPS = 32;
+const CUBE = 14, CUBE_PAD = 26, CUBE_STEPS = 32;
 const cubeSprites = new Map();
 const SPRITES_OK = (() => {
   try {
@@ -326,7 +328,7 @@ function drawWarhead(h) {
      A split is answered by bursting it high, so it has to be visible before
      it happens, not after. */
   if (warn > 0) {
-    const r = 6 + (1 - warn) * 16;
+    const r = 11 + (1 - warn) * 18;
     glowStroke(ctx, c => c.arc(h.x, h.y, r, 0, TAU), COL.warn, 1.2, GLOW_PASSES_CHEAP, .4 + warn * .6);
   }
 }
@@ -335,7 +337,40 @@ function drawTrail(h) {
   const dx = h.x - h.x0, dy = h.y - h.y0;
   const len = Math.hypot(dx, dy) || 1, k = Math.min(1, TRAIL_LEN / len);
   glowStroke(ctx, c => { c.moveTo(h.x - dx * k, h.y - dy * k); c.lineTo(h.x, h.y); },
-    COL.warhead, 1.1, GLOW_PASSES_CHEAP, .55);
+    COL.warhead, 2, GLOW_PASSES_CHEAP, .55);
+}
+
+/* The night the cities are under: stars, a glow along the horizon and two
+   layers of skyline behind the ground line. Dim on purpose — everything that
+   matters is drawn over it in glow. */
+const backdrop = makeBackdrop(ctx, W, H);
+function paintSky(g) {
+  const rnd = seeded(7), ground = L.GROUND_Y;
+  for (let i = 0; i < 110; i++) {
+    g.fillStyle = `rgba(200,225,240,${.1 + rnd() * .35})`;
+    const s = rnd() < .08 ? 2.4 : 1.4;
+    g.fillRect(rnd() * W, rnd() * (ground - 260), s, s);
+  }
+  const glow = g.createLinearGradient(0, ground - 380, 0, ground);
+  glow.addColorStop(0, 'rgba(70,60,120,0)');
+  glow.addColorStop(.7, 'rgba(92,66,110,.28)');
+  glow.addColorStop(1, 'rgba(190,100,80,.34)');
+  g.fillStyle = glow;
+  g.fillRect(0, ground - 380, W, 380);
+  for (const [fill, min, max, lit] of [['#17242f', 40, 130, 0], ['#0e1a22', 18, 66, .16]]) {
+    for (let x = -10; x < W;) {
+      const bw = 18 + rnd() * 30, bh = min + rnd() * (max - min);
+      g.fillStyle = fill;
+      g.fillRect(x, ground - bh, bw, bh);
+      if (lit) for (let wy = ground - bh + 6; wy < ground - 6; wy += 9) {
+        for (let wx = x + 4; wx < x + bw - 4; wx += 8) {
+          if (rnd() < lit) { g.fillStyle = 'rgba(230,190,90,.35)'; g.fillRect(wx, wy, 2.5, 3); }
+        }
+      }
+      x += bw + rnd() * 6;
+    }
+  }
+  fadeSides(g, W, H);
 }
 
 function draw() {
@@ -343,6 +378,8 @@ function draw() {
   const shake = reduce ? 0 : prefs.shake * gfx.flash * 6;
   ctx.save();
   if (shake) ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
+
+  backdrop('sky', paintSky);
 
   // the ground, and a red wash when something on it is hit
   ctx.fillStyle = 'rgba(14,30,35,.9)';
@@ -418,19 +455,26 @@ function drawCity(c) {
     }, '#5a4a2a', 1, GLOW_PASSES_CHEAP, .6);
     return;
   }
-  for (const [dx, r] of [[-9, 6], [0, 9], [9, 6]]) {
-    ctx.fillStyle = 'rgba(12,22,18,.95)';
+  // a glow up from the streets, so a standing city is findable at a glance
+  glowDot(ctx, c.x, y - 6, 14, COL.city, .22, DOT_PASSES_CHEAP);
+  for (const [dx, r] of [[-12, 8], [12, 8], [0, 14]]) {
+    ctx.fillStyle = 'rgba(12,22,18,.97)';
     ctx.beginPath(); ctx.arc(c.x + dx, y, r, Math.PI, 0); ctx.fill();
-    glowStroke(ctx, g => g.arc(c.x + dx, y, r, Math.PI, 0), COL.city, 1.3, GLOW_PASSES_CHEAP);
+    shadeSphere(ctx, c.x + dx, y, r, COL.city, { dome: true });
+    glowStroke(ctx, g => g.arc(c.x + dx, y, r, Math.PI, 0), COL.city, 1.6, GLOW_PASSES_CHEAP);
   }
+  // lit windows in the big dome
+  ctx.fillStyle = '#ffe9a8';
+  for (const [wx, wy] of [[-7, -4], [-2, -8], [4, -5], [1, -2], [8, -3]]) ctx.fillRect(c.x + wx, y + wy, 2.5, 2.5);
 }
 
 /* A battery: a dome with its remaining interceptors as pips beneath it. */
 function drawBase(b) {
   const y = L.GROUND_Y;
   const col = b.alive ? COL.base : '#3a4a4e';
-  inkDot(ctx, b.x, y, 18);
-  glowStroke(ctx, g => g.arc(b.x, y, 18, Math.PI, 0), col, 1.6, GLOW_PASSES_CHEAP, b.alive ? 1 : .5);
+  inkDot(ctx, b.x, y, 23);
+  if (b.alive) shadeSphere(ctx, b.x, y, 23, col, { dome: true });
+  glowStroke(ctx, g => g.arc(b.x, y, 23, Math.PI, 0), col, 2, GLOW_PASSES_CHEAP, b.alive ? 1 : .5);
   if (!b.alive) return;
   // ammunition: two rows of five, spent ones dark
   for (let k = 0; k < E.BASE_AMMO; k++) {

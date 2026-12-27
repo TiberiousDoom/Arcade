@@ -50,7 +50,7 @@
 
   #heat{position:absolute;left:12px;bottom:12px;width:min(150px,38vw)}
   #heatLabel{
-    font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);
+    font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);
     margin-bottom:4px;display:flex;justify-content:space-between;
   }
   #heatLabel em{font-style:normal;color:var(--brass);font-weight:700}
@@ -398,6 +398,7 @@
 import * as E from './engine.js';
 import { makeFit } from '../../shared/fit.js';
 import { glowStroke, glowDot, glowDots, dim, inkDot, extrudeRect, extrudeDisc, GLOW_PASSES_CHEAP, DOT_PASSES_CHEAP } from '../../shared/glow.js';
+import { makeFx } from '../../shared/fx.js';
 import { best, submit } from '../../shared/scores.js';
 import { recordProgress } from '../../shared/unlocks.js';
 import { saveRun, loadRun, clearRun } from '../../shared/resume.js';
@@ -436,11 +437,14 @@ const MAX_BITS = 260;
    decapitating a 40-segment chain called it 40 times in one frame — 200 nodes
    constructed on the main thread, for a sound that is one thud either way. */
 let hitPending = false;
+/* Shockwaves only: this game's particles live on the world (engine-stepped). */
+const waves = makeFx({ reduce });
 
 const fx = {
   burst(x, y, col, n = 10) {
     hitPending = true;
     if (reduce) return;
+    if (n >= 12) waves.ring(x, y, col, 16 + n * 1.6);
     for (let i = 0; i < n; i++) {
       const a = Math.random() * TAU, sp = 40 + Math.random() * 140;
       world.bits.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: .35 + Math.random() * .4, col });
@@ -721,6 +725,7 @@ syncBest();
     else if (world.shopOpen && !$('shop').classList.contains('on')) { saveNow(); openShop(); }
     sync();
   }
+  waves.step(dt);
   draw();
   requestAnimationFrame(frame);
 }
@@ -2231,6 +2236,18 @@ function drawSegment(seg, sp, heading, idx, bodyLeft = 0) {
   glowStroke(ctx, () => { ctx.translate(dx, dy); roundRectPath(long, wide, corner); ctx.translate(-dx, -dy); },
     base, 1, [[4, 0.05], [2, 0.10]], lit);
 
+  // the two visible sides, lit faintly in the craft's own colour
+  ctx.save();
+  ctx.fillStyle = base;
+  const sideAlpha = ctx.globalAlpha;
+  for (const [alpha, x0, y0, x1, y1] of [[.5, hx, -hy, hx, hy], [.34, hx, hy, -hx, hy]]) {
+    ctx.globalAlpha = sideAlpha * alpha * lit;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x1 + dx, y1 + dy); ctx.lineTo(x0 + dx, y0 + dy);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+
   // the joining edges: the silhouette corners linked front face to back
   glowStroke(ctx, (c) => {
     for (const [px, py] of [[hx, -hy], [hx, hy], [-hx, hy]]) {
@@ -2241,6 +2258,11 @@ function drawSegment(seg, sp, heading, idx, bodyLeft = 0) {
   roundRectPath(long, wide, corner);
   ctx.fillStyle = dim('rgba(24,44,56,.98)', lit);
   ctx.fill();
+  ctx.save();
+  ctx.fillStyle = base;
+  ctx.globalAlpha *= .18 * lit;
+  ctx.fillRect(-hx, -hy, long, wide);
+  ctx.restore();
 
   if (seg.flash > 0) {
     glowStroke(ctx, () => roundRectPath(long, wide, corner), '#ffffff', 2.4,
@@ -2516,8 +2538,8 @@ function draw() {
   ctx.strokeStyle = 'rgba(224,80,60,.5)'; ctx.lineWidth = 1; ctx.setLineDash([7, 7]);
   ctx.beginPath(); ctx.moveTo(0, L.FLOOR); ctx.lineTo(W, L.FLOOR); ctx.stroke();
   ctx.setLineDash([]);
-  ctx.fillStyle = 'rgba(224,80,60,.45)'; ctx.font = '9px "Chivo Mono",monospace';
-  ctx.fillText('BREACH LINE', 12, L.FLOOR - 7);
+  ctx.fillStyle = 'rgba(240,120,100,.85)'; ctx.font = '700 17px "Chivo Mono",monospace';
+  ctx.fillText('BREACH LINE', 12, L.FLOOR - 9);
 
   // A dark tether under the craft, so a chain reads as one linked formation
   // rather than loose tokens. Deliberately narrower than a craft now that
@@ -2576,10 +2598,10 @@ function draw() {
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(0, top); ctx.lineTo(W, top); ctx.stroke();
 
-    ctx.fillStyle = 'rgba(99,121,127,.5)';
-    ctx.font = '10px "Chivo Mono",monospace';
+    ctx.fillStyle = 'rgba(160,184,190,.8)';
+    ctx.font = '700 19px "Chivo Mono",monospace';
     ctx.textAlign = 'center';
-    ctx.fillText('HOLD & DRAG HERE', W / 2, top + 26);
+    ctx.fillText('HOLD & DRAG HERE', W / 2, top + 34);
     ctx.textAlign = 'left';
   }
 
@@ -2668,6 +2690,7 @@ function draw() {
      path. Same reason `glowDots` keeps per-dot fills: one fill of many
      overlapping translucent shapes blends the overlap once, many fills blend it
      twice, and picking the faster one there would quietly change the picture. */
+  waves.draw(ctx);
   if (world.bits.length) {
     const groups = new Map();
     for (const b of world.bits) {
@@ -3010,7 +3033,7 @@ function draw() {
      preference is off — the engine owns them and nothing about the simulation
      changes — they just aren't drawn. Keeping the engine unaware is the point:
      no effect here may be load-bearing. */
-  ctx.font = '700 13px "Chivo Mono",monospace'; ctx.textAlign = 'center';
+  ctx.font = '700 20px "Chivo Mono",monospace'; ctx.textAlign = 'center';
   if (prefs.numbers) for (const f of world.floaters) {
     ctx.globalAlpha = Math.max(0, Math.min(1, f.life));
     ctx.fillStyle = f.col; ctx.fillText(f.txt, f.x, f.y);

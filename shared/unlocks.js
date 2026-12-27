@@ -56,10 +56,10 @@ export function recordProgress(game, value) {
  *  other would mean a player who only wants Snake has to play a tower defense
  *  first, which is exactly the mismatch splitting them was meant to end. */
 export const GATES = {
-  'choke-point':  { needs: 'flak-battery', at: 10, label: 'Reach wave 10 in Flak Battery' },
+  'choke-point':  { needs: 'flak-battery', at: 10, label: 'Reach wave 10 in Flak Battery', unit: 'wave' },
   'hull-breach':  { needs: 'feedline',     at: 1,  label: 'Finish a run of Feedline' },
-  'airburst':     { needs: 'hull-breach',  at: 3,  label: 'Clear level 3 in Hull Breach' },
-  'shield-wall':  { needs: 'airburst',     at: 5,  label: 'Hold wave 5 in Airburst' },
+  'airburst':     { needs: 'hull-breach',  at: 3,  label: 'Clear level 3 in Hull Breach', unit: 'level' },
+  'shield-wall':  { needs: 'airburst',     at: 5,  label: 'Hold wave 5 in Airburst', unit: 'wave' },
 };
 
 /** Is this game playable yet? Ungated games are always true. */
@@ -67,6 +67,15 @@ export function isUnlocked(game) {
   const gate = GATES[game];
   if (!gate) return true;
   return progress(gate.needs) >= gate.at;
+}
+
+/** How far along a locked game's gate the player is, or null when the game is
+ *  open or the gate is a single step with nothing to count. */
+export function lockProgress(game) {
+  const gate = GATES[game];
+  if (!gate || !gate.unit || isUnlocked(game)) return null;
+  const have = Math.min(progress(gate.needs), gate.at);
+  return { have, at: gate.at, text: `${gate.unit} ${have} of ${gate.at}` };
 }
 
 /** What a locked game is waiting for, or null if it is open. */

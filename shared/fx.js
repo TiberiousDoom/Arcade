@@ -10,6 +10,10 @@
 export function makeFx({ reduce = false, gravity = 220 } = {}) {
   const bits = [];
   const words = [];
+  const rings = [];
+  let arriving = 0;               // seconds left of a wave warping in
+  const ARRIVE = 0.7;
+  const MAX_RINGS = 24;           // a crowded board can kill dozens at once
   let flash = 0;
 
   return {
@@ -23,6 +27,8 @@ export function makeFx({ reduce = false, gravity = 220 } = {}) {
      *  callers never need to check. */
     burst(x, y, col, n = 12, speed = 150) {
       if (reduce) return;
+      // anything more than a chip also throws a shockwave
+      if (n >= 8) this.ring(x, y, col, 14 + n * 1.8);
       for (let i = 0; i < n; i++) {
         const a = Math.random() * Math.PI * 2;
         const sp = speed * (0.25 + Math.random());
@@ -33,6 +39,24 @@ export function makeFx({ reduce = false, gravity = 220 } = {}) {
           col,
         });
       }
+    },
+
+    /** A shockwave: a ring that opens out to `max` px and fades. */
+    ring(x, y, col, max = 40, life = 0.35) {
+      if (reduce) return;
+      rings.push({ x, y, col, max, life, total: life });
+      if (rings.length > MAX_RINGS) rings.shift();
+    },
+
+    /** Start a wave warping in. Cosmetic: the engine's positions are already
+     *  final, and the shell only offsets what it draws. */
+    arrive() { arriving = reduce ? 0 : ARRIVE; },
+
+    /** 0..1: how far item `i` of `n` has arrived, the first ones first. */
+    arrived(i = 0, n = 1) {
+      if (arriving <= 0) return 1;
+      const t = 1 - arriving / ARRIVE;
+      return Math.max(0, Math.min(1, t * 2 - i / Math.max(1, n)));
     },
 
     /** A score floater: a few characters that hang where something paid out,
@@ -60,14 +84,39 @@ export function makeFx({ reduce = false, gravity = 220 } = {}) {
         if (!reduce) w.y -= 34 * dt;
         if (w.life <= 0) words.splice(i, 1);
       }
+      for (let i = rings.length - 1; i >= 0; i--) {
+        rings[i].life -= dt;
+        if (rings[i].life <= 0) rings.splice(i, 1);
+      }
+      if (arriving > 0) arriving = Math.max(0, arriving - dt);
       if (flash > 0) flash = Math.max(0, flash - dt * decay);
     },
 
     draw(ctx) {
-      for (const b of bits) {
-        ctx.globalAlpha = Math.max(0, Math.min(1, b.life * 2.5));
-        ctx.fillStyle = b.col;
-        ctx.fillRect(b.x - 1.5, b.y - 1.5, 3, 3);
+      if (rings.length || bits.length) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (const r of rings) {
+          const k = r.life / r.total;                 // 1 → 0
+          ctx.strokeStyle = r.col;
+          ctx.globalAlpha = k * .8;
+          ctx.lineWidth = 1 + 4 * k;
+          ctx.beginPath();
+          ctx.arc(r.x, r.y, r.max * (1 - k * k) + 3, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        // debris: short streaks along the way each piece is travelling
+        ctx.lineWidth = 2.5;
+        ctx.lineCap = 'round';
+        for (const b of bits) {
+          ctx.globalAlpha = Math.max(0, Math.min(1, b.life * 2.5));
+          ctx.strokeStyle = b.col;
+          ctx.beginPath();
+          ctx.moveTo(b.x, b.y);
+          ctx.lineTo(b.x - b.vx * .035, b.y - b.vy * .035);
+          ctx.stroke();
+        }
+        ctx.restore();
       }
       if (words.length) {
         ctx.save();
@@ -86,6 +135,6 @@ export function makeFx({ reduce = false, gravity = 220 } = {}) {
 
     /** Wipe everything — call on restart so a death flash doesn't bleed into
      *  the fresh run. */
-    clear() { bits.length = 0; words.length = 0; flash = 0; },
+    clear() { bits.length = 0; words.length = 0; rings.length = 0; arriving = 0; flash = 0; },
   };
 }

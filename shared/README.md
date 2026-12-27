@@ -26,6 +26,7 @@ duplicated it (not designed up front — see [docs/DECISIONS.md](../docs/DECISIO
   loop on the returned `{ paused, pause(), resume(), toggle() }`, unchanged
   from the old `pause.js` contract. `onLevels` is optional; only Hull Breach
   passes it, to add a "Levels" entry.
+- **[backdrop.js](backdrop.js)** — `makeBackdrop(ctx, W, H)` returns `(key, paint)`: static scenery painted once to its own canvas and repainted only when `key` changes. Also `seeded` (painters must not use `Math.random`) and `fadeSides`.
 - **[fx.js](fx.js)** — `makeFx({ reduce, gravity })` gives particles, score floaters (`text`, gated by the caller on `prefs.numbers`) and a
   screen-flash value. Used by every game but Flak Battery. **Flak Battery does not
   use it**: its bits and floaters live on the world object and are stepped
