@@ -1,6 +1,6 @@
 # STATUS
 
-Last updated: 2026-12-27 (v65 — Flak Battery's special waves; next is Flak Battery's new look)
+Last updated: 2026-12-27 (v66 — Flak Battery's new look; the approved overhaul is complete)
 
 ## Read this first
 
@@ -25,6 +25,24 @@ Serve the repo first — the shells use ES modules, so `file://` won't work:
 
 **All tests pass** — run them with `node --test games/*/engine.test.js shared/*.test.js` (logic) and `node --test games/*/render-test.mjs games/*/resume-test.mjs shared/*-test.mjs` (shells and cabinets, after `npm install --no-save jsdom canvas`). The counts move every build, so they are in each build's notes rather than here.
 
+## v66 — Flak Battery's new look (2026-12-27)
+
+Step 4, the last of the approved overhaul.
+
+- **A night siege.** The column leaves a mothership overhead and comes down on a lit city. Every ten waves the sky moves on: dusk, night, burning dawn.
+- **Beacons replace the pipe**, turning red on the last stretch.
+- **Craft are real equipment on cubes.** Plain drones are quiet, each special kind has one bold mark, and damage is soot, cracks and dead paint.
+- **Bigger guns on spheres**, with recoil and muzzle flash. Each shows its ammunition. **Extra barrels are smaller weapons with their own feed.** The shop draws the same guns, larger, with every barrel shown (it used to stop at two).
+- **Every gun fires its own round**: shells, tracers, long rail streaks, bombs, ion bolts.
+- **Heat sits under each gun.** The corner now shows only the streak.
+- **A searchlight replaces the dashed aim line.**
+- Hitboxes, damage, waves and prices are untouched. Craft colours changed in the engine's table so the scout report and debris match the art.
+- `shared/machines.js` and `makeSprites` now serve both invasion games. The old gun bench is gone; `docs/art/flak-battery-bench.html` replaces it.
+
+A crowded frame (39 craft, 54 rounds, six triple-barrel guns) takes 0.9ms of script against 2.9ms in v65. The board has four times the pixels to fill, though, so whether it is smooth is a question for the phone.
+
+Next, none of it asked for yet: the in-game wiki from the 3D models, called shots, Choke Point's early-start bonus and late enemies.
+
 ## v65 — Flak Battery's special waves (2026-12-27)
 
 Step 3 of the approved overhaul.
@@ -37,8 +55,6 @@ Step 3 of the approved overhaul.
 - Fixed on the way: a column cut by a coupled pair while its tail was still off the board had that tail pulled forward onto the board.
 
 Balance came from a simulated player, compared wave for wave with v64. Open, and only a phone can say: is the raid fair at 20, is the blackout readable in daylight, and does the scout report change what anyone buys?
-
-Still to come from the plan: Flak Battery's new look (step 4), with extra barrels as separate smaller weapons, as in the 3D models. The owner also plans an in-game wiki built from those models; not asked for yet. Called shots are not built.
 
 ## v64 — Choke Point's new look (2026-12-27)
 

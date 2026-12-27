@@ -1,24 +1,24 @@
-# Device test checklist — build v65
+# Device test checklist — build v66
 
 For a real phone, via **https://tiberiousdoom.github.io/Arcade/**. These are the
 questions a desk cannot answer — thumb reach, legibility at real size, frame
 rate, and whether the balance numbers are any good. Every item here was
 reviewed only at a desk, through node-canvas or a desktop browser.
 
-Rewritten 2026-10-13 for v49, updated for v65. The v22 checklist it replaces had sat for 27
+Rewritten 2026-10-13 for v49, updated for v66. The v22 checklist it replaces had sat for 27
 builds; the items it asked about have since been answered in feedback rounds,
 superseded by later builds, or carried forward below. When a section is
 settled, record the outcome in STATUS.md and delete the section.
 
 ---
 
-## 0. First: confirm you're on v65
+## 0. First: confirm you're on v66
 
 The service worker serves cache-first, so a phone keeps running an old build
 until the new worker takes over, and every observation below would then be
 about the wrong code.
 
-- [ ] Open any game's menu and check the bottom line reads **Arcade v65**.
+- [ ] Open any game's menu and check the bottom line reads **Arcade v66**.
 - [ ] If it doesn't: fully close the app, reopen, and reload once more. The
       first load installs the new worker, the second reads from it.
 
@@ -43,22 +43,17 @@ about the wrong code.
 
 ---
 
-## 1. Flak Battery — the v49 guns
+## 1. Flak Battery — the v66 new look
 
-All five guns were redrawn from the bench (DECISIONS 2026-09-25).
+- [ ] **Smoothness**: six guns with extra barrels, wave 50 or later. Any stutter?
+- [ ] **Dawn (waves 20-29)**: are red rounds and the breach line clear against the red sky?
+- [ ] **The searchlight**: as easy to aim with as the dashed line was?
+- [ ] **Craft**: can you tell the special kinds apart at a glance? Is a damaged one obvious?
+- [ ] **Heat under each gun**: do you notice one about to lock?
+- [ ] **Six guns with three barrels**: crowded, or fine?
+- [ ] **Extra barrels in the shop**: does each read as its own small weapon with its own ammunition?
 
-- [ ] **The ion's purple** (`#a56cff`) sits near the regen craft's `#8f5fb8`
-      and the Ricochet crate's `#b98de0`. Different shapes, different row —
-      but do they ever get confused at a glance?
-- [ ] **Three barrels at the real offsets** sit wide, most on the mortar and
-      the ion. Does each still read as one gun?
-- [ ] **Six mounts in portrait.** Spacing is 84px and the towed legs span ~74px;
-      the leftmost pad reaches the board edge. Crowded, or fine?
-- [ ] **Refit (v50)**: on a save with only the standard cannon, the Refit
-      card has no gun-swap row at all; once another gun is researched, the row
-      lists only researched guns.
-- [ ] Shop portraits render at about a third of bench scale. Can you tell the
-      five guns apart on the card?
+---
 
 ## 2. Flak Battery — the deep game
 

@@ -407,7 +407,7 @@ import * as E from './engine.js';
 import { makeFit } from '../../shared/fit.js';
 import { makeFx } from '../../shared/fx.js';
 import { glowStroke, glowDot, GLOW_PASSES_CHEAP } from '../../shared/glow.js';
-import { makeBackdrop } from '../../shared/backdrop.js';
+import { makeBackdrop, makeSprites } from '../../shared/backdrop.js';
 import * as Art from './art.js';
 import { best, submit } from '../../shared/scores.js';
 import { recordProgress, progress as cabinetBest } from '../../shared/unlocks.js';
@@ -2058,48 +2058,10 @@ function stepAim(t, key, dt) {
   aimAngle.set(key, Math.abs(d) <= step ? want : have + Math.sign(d) * step);
 }
 
-/* Machines never change shape, so each is painted once to a small canvas and
-   blitted: a class's pad, arm and ball, and each vehicle facing each way. A
-   board of thirty towers and a hundred vehicles is then a few hundred
-   `drawImage`s. What does change (aim, how far a barrel is out, damage, frost)
-   is a transform or an overlay on top. */
-const sprites = new Map();
-
-/* Whether offscreen sprites are usable at all, decided once.
-   
-   The render harness hands every canvas element the *same* context, so an
-   offscreen canvas there would draw onto the board and the element is not a
-   valid blit source. Rather than special-case the tests, ask the question and
-   fall back to drawing live — which is also the honest fallback for any
-   environment where a second canvas is not available. The tests then exercise
-   the live path, which is what they exist to catch crashes in. */
-const SPRITES_OK = (() => {
-  try {
-    const a = document.createElement('canvas');
-    a.width = a.height = 2;
-    const g2 = a.getContext('2d');
-    if (!g2 || g2 === ctx) return false;        // shared context: not a real surface
-    ctx.drawImage(a, -4, -4);                   // and it has to be blittable
-    return true;
-  } catch { return false; }
-})();
-
-/** Draw `paint` centred at (x, y), from a cached copy where that works. `half`
- *  is half the sprite's size in board units. */
-function blit(key, half, x, y, paint) {
-  if (!SPRITES_OK) { ctx.save(); ctx.translate(x, y); paint(ctx); ctx.restore(); return; }
-  let s = sprites.get(key);
-  if (!s) {
-    s = document.createElement('canvas');
-    s.width = s.height = Math.ceil(half * 2 * SS);
-    const g = s.getContext('2d');
-    g.setTransform(SS, 0, 0, SS, s.width / 2, s.height / 2);
-    paint(g);
-    sprites.set(key, s);
-  }
-  const w = s.width / SS;
-  ctx.drawImage(s, x - w / 2, y - w / 2, w, w);
-}
+/* Machines are painted once and blitted: a class's pad, arm and ball, and each
+   vehicle facing each way. What does change (aim, how far a barrel is out,
+   damage, frost) is a transform or an overlay on top. */
+const blit = makeSprites(ctx, SS);
 
 function drawTower(t) {
   const cell = C();

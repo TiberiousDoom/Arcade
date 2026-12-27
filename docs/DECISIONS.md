@@ -2268,3 +2268,12 @@ From wave 28 every column was the same 78 craft in the same order, so nothing ab
 - **A forward start pays full scrap and no research for the skipped waves.** Three quarters of the scrap was tried in simulation and left a start at 10 far worse off than playing there. Paying research for skipped waves would have made losing at once the best-paid thing in the game.
 - **Repair tenders got no line-up.** They heal a flat amount, which is nothing against deep-wave health, so a column of them would be a name and not a problem. Scaling the healing would be the way in.
 - **Field stores is scrap, not power.** It brings the first upgrade forward a wave and is worth nothing by wave 10, so it cannot distort a long run.
+
+## 2026-12-27 — Flak Battery's guns are drawn once, for the board and the shop
+
+- **One drawing per gun.** The shop portraits and the board mounts were two sets of art that a comment asked nobody to let drift. The board's gun is now detailed enough to be the portrait, so about a thousand lines and the separate gun bench went.
+- **An extra barrel is a weapon, not a tube.** The owner asked how extra barrels get their ammunition. Each is a smaller copy at the engine's lateral offset with its own feed: a clip of small shells, a drum, a slug magazine, a cable. Mortars load at the muzzle, so theirs is two small bombs on the plate.
+- **Round shape names the gun, round colour stays the heat tier.** Giving each gun its own colour would have cost the overdrive reading, which the engine bakes into every shot.
+- **The searchlight is the aim line, not an extra.** It keeps the wall bounce the dashes had. In a blackout it is the same beam that cuts the dark.
+- **The kinds' colours moved in the engine's table**, since the scout report, debris and floaters all read it. Drones went from green to grey-blue: they are most of the column and should be the quietest thing in it.
+- **Machine parts moved to `shared/machines.js`** once a second game needed them, per the rule on `shared/`.

@@ -74,32 +74,32 @@ export function atS(path, pathLen, s) {
 // even after the previous nerf) — longer waves already mean more kills, so
 // per-kill income needed to come down to compensate.
 export const KIND = {
-  std:      { name: 'Drone', hp: 4, r: 13, col: '#3fae8f', ring: '#1d6f5b', score: 60,  scrap: 1 },
-  armored:  { name: 'Plated hull', hp: 13, r: 15, col: '#7f8fa0', ring: '#4a5765', score: 150, scrap: 4 },
-  volatile: { name: 'Fuel barge', hp: 3, r: 13, col: '#e0503c', ring: '#7d2517', score: 110, scrap: 3 },
+  std:      { name: 'Drone', hp: 4, r: 13, col: '#8fb0bf', ring: '#1d6f5b', score: 60,  scrap: 1 },
+  armored:  { name: 'Plated hull', hp: 13, r: 15, col: '#c3ccd4', ring: '#4a5765', score: 150, scrap: 4 },
+  volatile: { name: 'Fuel barge', hp: 3, r: 13, col: '#ff5a3c', ring: '#7d2517', score: 110, scrap: 3 },
   // Plated on the leading face: shots from the front glance off, so you must
   // either come at it from the side via a wall bounce or clear a neighbor
   // first to expose the flank.
-  shielded: { name: 'Shield bearer', hp: 6, r: 14, col: '#4d7fb3', ring: '#2b4d70', score: 200, scrap: 5, shield: true },
+  shielded: { name: 'Shield bearer', hp: 6, r: 14, col: '#58a6ff', ring: '#2b4d70', score: 200, scrap: 5, shield: true },
   // Heals while it lives. Ignore it and it undoes your chip damage; it never
   // heals past its cap and never comes back once destroyed.
-  regen:    { name: 'Repair tender', hp: 8, r: 13, col: '#8f5fb8', ring: '#573a70', score: 180, scrap: 4, regen: 1.1 },
+  regen:    { name: 'Repair tender', hp: 8, r: 13, col: '#c07bff', ring: '#573a70', score: 180, scrap: 4, regen: 1.1 },
   // Rare. Killing it splits the chain into two independent snakes instead of
   // paying recoil — a trap that doubles the threat, or a scoring gamble.
-  splitter: { name: 'Coupled pair', hp: 7, r: 15, col: '#d8763a', ring: '#8a4318', score: 260, scrap: 7, splits: true },
+  splitter: { name: 'Coupled pair', hp: 7, r: 15, col: '#ff9550', ring: '#8a4318', score: 260, scrap: 7, splits: true },
   // Drops a power-up on death. Worth breaking your rhythm for.
   /* A carrier is worth real effort now. At 3hp it fell to a single round of any
      gun, so a drop was a matter of noticing one rather than earning one — and
      with drops off a coin flip on top, the whole system read as weather.
      Tougher, so cracking one open is a decision to spend fire on it while the
      column keeps coming. */
-  carrier:  { name: 'Cargo pod', hp: 3, r: 14, col: '#e8d5a0', ring: '#a08c50', score: 140, scrap: 4, carries: true },
+  carrier:  { name: 'Cargo pod', hp: 3, r: 14, col: '#ffe0a0', ring: '#a08c50', score: 140, scrap: 4, carries: true },
   // Just plain tough — no special resistance of its own. The railgun is
   // simply the efficient tool against it (`railBonus`, checked in
   // `damageSeg`), the same way armored favors a heavy hitter without being
   // literally immune to anything else.
-  hardened: { name: 'Lattice hull', hp: 10, r: 14, col: '#5fc9d6', ring: '#2e6b73', score: 240, scrap: 8, railBonus: 1.8 },
-  head:     { name: 'Command ship', hp: 24, r: 17, col: '#c9a227', ring: '#8a6f19', score: 400, scrap: 11 },
+  hardened: { name: 'Lattice hull', hp: 10, r: 14, col: '#5fe0ee', ring: '#2e6b73', score: 240, scrap: 8, railBonus: 1.8 },
+  head:     { name: 'Command ship', hp: 24, r: 17, col: '#ffd36b', ring: '#8a6f19', score: 400, scrap: 11 },
 };
 
 /** Shots landing within this angle of a shielded segment's leading face are
