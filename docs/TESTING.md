@@ -1,24 +1,24 @@
-# Device test checklist — build v60
+# Device test checklist — build v61
 
 For a real phone, via **https://tiberiousdoom.github.io/Arcade/**. These are the
 questions a desk cannot answer — thumb reach, legibility at real size, frame
 rate, and whether the balance numbers are any good. Every item here was
 reviewed only at a desk, through node-canvas or a desktop browser.
 
-Rewritten 2026-10-13 for v49, updated for v57. The v22 checklist it replaces had sat for 27
+Rewritten 2026-10-13 for v49, updated for v61. The v22 checklist it replaces had sat for 27
 builds; the items it asked about have since been answered in feedback rounds,
 superseded by later builds, or carried forward below. When a section is
 settled, record the outcome in STATUS.md and delete the section.
 
 ---
 
-## 0. First: confirm you're on v60
+## 0. First: confirm you're on v61
 
 The service worker serves cache-first, so a phone keeps running an old build
 until the new worker takes over, and every observation below would then be
 about the wrong code.
 
-- [ ] Open any game's menu and check the bottom line reads **Arcade v60**.
+- [ ] Open any game's menu and check the bottom line reads **Arcade v61**.
 - [ ] If it doesn't: fully close the app, reopen, and reload once more. The
       first load installs the new worker, the second reads from it.
 
@@ -123,6 +123,23 @@ was judged at a desk and on the art bench only.
 - [ ] **Resume**: background it mid-wave, reopen, Continue — same invaders,
       same bunker damage?
 
+## 3d. Bulkhead — first play (v61)
+
+Opens at Shield Wall wave 5 held (the direct link works regardless).
+
+- [ ] **Tap, drag, flick.** Does each do what you meant every time? Note any
+      flick that only lowered the plate, or any drag that dropped or turned it.
+- [ ] **Slide then flick** in one movement: does it land in the column you meant?
+- [ ] **Your thumb over the board**: does it hide the landing outline?
+- [ ] **Speed.** Comfortable at depth 1? Where does it get away from you?
+- [ ] **The sea.** Did you notice the gauge? When a flooded row came up, was it
+      clear why? Does it push you to weld, or just annoy?
+- [ ] **The plates.** Is each one shape, and are falling and placed plain at a glance?
+- [ ] **Sound**: sliding, turning, landing, welding, flooding. All audible, and is
+      the slide tick tiresome?
+
+---
+
 ## 3b. Choke Point — the opening ramp (v52)
 
 Best judged as a new player: clear the site data for the Pages URL first
@@ -150,7 +167,7 @@ Best judged as a new player: clear the site data for the Pages URL first
 - [ ] **The two cabinets.** Is the crosslink between them findable, or does it
       read as a footer nobody taps?
 - [ ] **Slide-off cancels** (v47): press a button, drag off, let go — nothing
-      should happen, in all four games.
+      should happen, in every game.
 
 ---
 

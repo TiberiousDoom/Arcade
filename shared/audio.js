@@ -152,6 +152,21 @@ export function makeAudio() {
       tone(1040, 1560, 0.12, { type: 'square', gain: 0.22, delay: 0.09 });
     },
 
+    // Bulkhead. Metal and water: low notes on square or sawtooth only, for the
+    // same phone-speaker reason as above.
+    nudge() { tone(420, 380, 0.03, { type: 'square', gain: 0.2 }); },
+    turnPlate() { tone(560, 700, 0.045, { type: 'square', gain: 0.2 }); },
+    plate() { tone(170, 90, 0.09, { type: 'square', gain: 0.24 }); noise(0.07, { f: 700, gain: 0.2 }); },
+    weld(rows = 1) {
+      noise(0.34, { f: 4200, q: 0.6, gain: 0.2 });
+      for (let i = 0; i < rows; i++) tone(520 * 1.26 ** i, 540 * 1.26 ** i, 0.13, { type: 'square', gain: 0.2, delay: 0.05 + i * 0.07 });
+    },
+    flood() { tone(190, 60, 0.5, { type: 'sawtooth', gain: 0.3 }); noise(0.6, { f: 500, q: 0.5, gain: 0.26 }); },
+    deeper() {
+      tone(440, 440, 0.1, { type: 'square', gain: 0.2 });
+      tone(660, 660, 0.16, { type: 'square', gain: 0.2, delay: 0.1 });
+    },
+
     // shared endings
     lose() { tone(300, 90, 0.35, { type: 'sawtooth', gain: 0.28 }); },
     die() { tone(320, 80, 0.4, { type: 'sawtooth', gain: 0.3 }); noise(0.25, { f: 500, gain: 0.15 }); },

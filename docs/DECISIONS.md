@@ -2130,7 +2130,7 @@ Same pass: TESTING.md was still the v22 checklist 27 builds on. Rather than tick
 
 Ten calls had collected across nineteen rounds of "still open" lists; they were gathered into one list in STATUS and answered in one sitting.
 
-- **Hold off on shipping.** The store path waits on the pre-release plan: delete landscape, Choke Point's gradual unlock, and three new classics (Missile Command, Invaders, Tetris) — all before release. [docs/pre-release-plan.md](pre-release-plan.md) is the live plan.
+- **Hold off on shipping.** The store path waits on the pre-release plan: delete landscape, Choke Point's gradual unlock, and three new classics (Missile Command, Invaders, Tetris) — all before release. `docs/pre-release-plan.md` was the plan; it finished in v61.
 - **Delete landscape**, closing the portrait-only question opened on 2026-07-27. It goes first in the plan, because every later item would otherwise be built for two layouts.
 - **Choke Point builds on release.** A tap that slides off is a cancel, as every button has been since v47. The worry in round 18 was the handler shared with tap-to-popup and drag-to-move; in practice it was small, because a press on an existing tower already resolved at release. Only the empty-cell branch (and landing a pending move) changed.
 - **Flak Battery's Refit block hides locked guns.** The research screen still draws locked rungs, deliberately — that is where progression is advertised. The shop is where you spend, and a chip you cannot press is noise there.
@@ -2216,3 +2216,19 @@ Round 20 heard only Airburst's city-lost impact; the launch, burst and catch wer
 - **No squares in the scenery.** A square means an invader, so rocks and rubble are ragged polygons.
 - **Warp-in is drawing only.** `fx.arrived()` offsets what the shell draws; engine positions are final from the first frame, so no rule or replay changes.
 - **Flak Battery uses `fx.js` for shockwaves only.** Its particles stay on the world, as before.
+
+## 2026-12-27 — Bulkhead: the last classic, and what makes it its own game
+
+The falling-block mechanic is free to use; Tetris's look is protected trade dress (Tetris Holding v. Xio, 2012, turned on the 10x20 well, a bright colour per piece and bevelled square tiles). Not legal advice. Settled with the owner on 2026-10-14 and built that way:
+
+- **One outline per plate, colour for state and not for shape, an 11x22 well, and rows that weld rather than flash.** The pieces are "plates", never tetrominoes or tetriminos (the second is a trademark).
+- **One life, no save**, like Feedline. The chain of gates ends here: Feedline, Hull Breach level 3, Airburst wave 5, Shield Wall wave 5, Bulkhead. Each gate is a moment a new player reaches in a sitting or two, and never crosses cabinets.
+
+Added while building, and open to the owner's say:
+
+- **The sea.** Plates that weld nothing raise it; welds pump it down; full, it pushes a flooded row in from below. It gives the hull story a rule of its own and makes stacking for a big weld a risk rather than simply the best play.
+- **Plates of 3 to 5 cells**, the awkward ones held back until deeper, rather than the usual seven four-cell ones.
+- **Tap turns, drag slides, flick drops**, told apart by speed at release rather than by zones or buttons. A gesture is tied to the plate it began on, or one flick too many would place two.
+- **No hold slot and no ghost toggle.** Neither has been asked for.
+
+`docs/pre-release-plan.md` is deleted: everything in it has shipped (v51-v61). Names there still need a Play store search before a listing goes up.

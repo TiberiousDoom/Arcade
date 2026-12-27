@@ -2,6 +2,7 @@
 
      node tools/art-bench.mjs airburst
      node tools/art-bench.mjs shield-wall
+     node tools/art-bench.mjs bulkhead
 
    A review page for a game's art in a real browser on a real GPU — the only
    place it can be judged. The render harness draws through node-canvas, which

@@ -51,7 +51,7 @@ function reachable(entry, seen = new Set()) {
 test('everything the app can load is precached', () => {
   const seen = new Set();
   for (const page of ['index.html', 'classics.html']) reachable(page, seen);
-  assert.ok([...seen].filter(f => f.endsWith('engine.js')).length === 6, 'the walk reached every game');
+  assert.ok([...seen].filter(f => f.endsWith('engine.js')).length === 7, 'the walk reached every game');
   const missing = [...seen].filter(f => !listed.has(f));
   assert.deepEqual(missing, []);
 });

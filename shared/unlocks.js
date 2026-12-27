@@ -60,6 +60,7 @@ export const GATES = {
   'hull-breach':  { needs: 'feedline',     at: 1,  label: 'Finish a run of Feedline' },
   'airburst':     { needs: 'hull-breach',  at: 3,  label: 'Clear level 3 in Hull Breach', unit: 'level' },
   'shield-wall':  { needs: 'airburst',     at: 5,  label: 'Hold wave 5 in Airburst', unit: 'wave' },
+  'bulkhead':     { needs: 'shield-wall',  at: 5,  label: 'Hold wave 5 in Shield Wall', unit: 'wave' },
 };
 
 /** Is this game playable yet? Ungated games are always true. */
