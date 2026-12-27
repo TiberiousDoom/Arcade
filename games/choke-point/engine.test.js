@@ -477,7 +477,7 @@ test('the win is reachable with waves overlapping, which is how Auto plays', () 
 });
 
 test('every tenth wave is a surge, and surges are the same wave arriving harder', () => {
-  for (const w of [10, 20, 50]) assert.equal(E.isSurgeWave(w), true, `wave ${w} is a surge`);
+  for (const w of [10, 20, 30]) assert.equal(E.isSurgeWave(w), true, `wave ${w} is a surge`);
   for (const w of [1, 9, 11, 19]) assert.equal(E.isSurgeWave(w), false, `wave ${w} is not`);
 
   /* A surge must not be a *different* wave: every enemy type wave 10 would
@@ -503,7 +503,7 @@ test('the win fires when the win wave is beaten, not when the board happens to b
   w.spawnQueue = [];
   w.enemies = [];
   E.step(w, 1 / 60);
-  assert.equal(w.won, true, 'wave 50 beaten with nothing of it left');
+  assert.equal(w.won, true, 'the win wave beaten with nothing of it left');
 
   // and again with a later wave already on the board
   const v = E.createWorld({ difficulty: 'easy' });
@@ -512,7 +512,7 @@ test('the win fires when the win wave is beaten, not when the board happens to b
   v.spawnQueue = [{ type: 'surge', at: 99, wave: target + 1 }];
   v.enemies = [{ type: 'surge', dist: 0, hp: 20, maxhp: 20, speed: 0, r: 12, slow: 0, wave: target + 1 }];
   E.step(v, 1 / 60);
-  assert.equal(v.won, true, 'wave 51 on the board must not hold back the wave-50 win');
+  assert.equal(v.won, true, 'a later wave on the board must not hold back the win');
 });
 
 test('a straggler from the win wave still holds the win back', () => {
@@ -1973,6 +1973,49 @@ test('wavePlan escalates and introduces tougher types over time', () => {
   assert.ok(w6.length > w1.length, 'more groups later');
   assert.ok(w6.some(g => g.type === 'load'), 'loads arrive by wave 6');
   assert.ok(E.hpScale(10) > E.hpScale(1), 'enemies toughen');
+});
+
+test('waves stop growing and get tougher instead', () => {
+  const size = (n) => E.wavePlan(n).reduce((a, g) => a + g.count, 0);
+  const cap = E.WAVE_SIZE_CAP;
+  assert.ok(size(cap) > size(cap - 1), 'still growing up to the cap');
+  assert.equal(size(cap + 1), size(cap), 'and not past it');
+  assert.equal(size(59), size(cap));
+  // the cap must not switch off surges, which are read from the real wave number
+  assert.ok(size(40) > size(39), 'wave 40 is still a surge');
+  for (const d of E.DIFFICULTY_KEYS) {
+    assert.ok(E.hpScale(29, d) / E.hpScale(19, d) > E.hpScale(19, d) / E.hpScale(14, d) * 0.8,
+      `${d}: health has to carry the climb the count no longer does`);
+  }
+});
+
+test('a short road opens richer and climbs more gently', () => {
+  for (const d of E.DIFFICULTY_KEYS) {
+    const long = E.createWorld({ difficulty: d, routeIndex: 0 });
+    const short = E.createWorld({ difficulty: d, routeIndex: E.SHORT_ROADS });
+    assert.equal(short.components - long.components, E.SHORT_ROAD_PURSE);
+    E.resetGame(short);
+    assert.equal(short.components, E.startComponents(d, E.SHORT_ROADS), 'and a restart keeps it');
+    assert.equal(E.hpScale(10, d, 0), E.hpScale(10, d, E.SHORT_ROADS), 'early waves are the same');
+    assert.ok(E.hpScale(25, d, 0) > E.hpScale(25, d, E.SHORT_ROADS));
+  }
+});
+
+test('the next-wave preview says exactly what the wave sends', () => {
+  const met = new Set();
+  for (let n = 1; n <= 60; n++) {
+    const roster = E.waveRoster(n);
+    const w = E.createWorld();
+    w.wave = n - 1;
+    E.startWave(w);
+    const sent = {};
+    for (const s of w.spawnQueue) sent[s.type] = (sent[s.type] || 0) + 1;
+    assert.deepEqual(Object.fromEntries(roster.map(r => [r.type, r.count])), sent, `wave ${n}`);
+    for (const r of roster) {
+      if (r.isNew) assert.ok(!met.has(r.type), `${r.type} called new twice`);
+      met.add(r.type);
+    }
+  }
 });
 
 test('startWave queues spawns and step releases them over time', () => {
