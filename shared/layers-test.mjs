@@ -31,7 +31,7 @@ for (const game of ['airburst', 'choke-point', 'feedline', 'flak-battery', 'hull
 
 /* One backdrop blit per frame (two for Bulkhead, whose placed plates are cached the same way), at the board's size. Zero would mean the shell
    fell back to repainting the scenery live, on a phone, every frame. */
-for (const [game, size, layers = 1] of [['airburst', '600x1100'], ['shield-wall', '600x1100'], ['hull-breach', null], ['choke-point', null], ['bulkhead', null, 2]]) {
+for (const [game, size, layers = 1] of [['airburst', '600x1100'], ['shield-wall', '600x1100'], ['hull-breach', null], ['choke-point', null], ['flak-battery', null], ['bulkhead', null, 2]]) {
   test(`${game} paints its scenery once and blits it each frame`, async () => {
     const g = await boot(game);
     let t = run(g, 5);
@@ -58,6 +58,27 @@ test('a crowded Choke Point board blits its machines rather than redrawing them'
   run(g, 1, t);
   const total = Object.values(g.stamps).reduce((a, b) => a + b, 0);
   assert.ok(total >= 120 + 20 * 3, `every machine is a blit (${total})`);
+  assert.equal(made, 0, 'and a settled board builds no new sprites');
+  assert.deepEqual(g.errors, []);
+});
+
+test('a crowded Flak Battery board blits its craft and guns, and settles', async () => {
+  const g = await boot('flak-battery');
+  const { world, E } = g;
+  world.wave = 26;
+  world.battery.guns = E.GUN_KEYS.map(t => ({ ...E.makeGun(0, t), barrels: 3 }));
+  E.spreadMounts(world.battery, world.L.W);
+  world.chains = []; E.spawnWave(world);
+  for (const c of world.chains) { c.s += 3300; c.speed = 0; }
+  world.running = false;
+  const t = run(g, 5);
+  let made = 0;
+  const create = g.window.document.createElement.bind(g.window.document);
+  g.window.document.createElement = (n) => { if (n === 'canvas') made++; return create(n); };
+  reset(g);
+  run(g, 1, t);
+  const total = Object.values(g.stamps).reduce((a, b) => a + b, 0);
+  assert.ok(total >= 60 + 5 * 3, `every machine is a blit (${total})`);
   assert.equal(made, 0, 'and a settled board builds no new sprites');
   assert.deepEqual(g.errors, []);
 });

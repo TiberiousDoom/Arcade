@@ -48,16 +48,8 @@
     padding:4px 6px;white-space:nowrap;
   }
 
-  #heat{position:absolute;left:12px;bottom:12px;width:min(150px,38vw)}
-  #heatLabel{
-    font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);
-    margin-bottom:4px;display:flex;justify-content:space-between;
-  }
-  #heatLabel em{font-style:normal;color:var(--brass);font-weight:700}
-  #heatTrack{height:7px;background:#0d1c22;border:1px solid var(--line);position:relative;overflow:hidden}
-  #heatFill{position:absolute;inset:0 auto 0 0;width:0%;background:var(--scale);transition:background .18s linear}
-  #heatTicks{position:absolute;inset:0;pointer-events:none}
-  #heatTicks i{position:absolute;top:0;bottom:0;width:1px;background:var(--line)}
+/* the streak, and what it has built up to; heat itself is under each gun */
+  #streak{position:absolute;left:12px;bottom:12px;font-size:11px;font-weight:700;letter-spacing:.2em;text-transform:uppercase}
 
 
   /* segment legend, shown inside the help panel */
@@ -363,13 +355,7 @@
 
   <div id="stage">
     <canvas id="cv" width="880" height="620"></canvas>
-    <div id="heat">
-      <div id="heatLabel"><span>Heat</span><em id="odLabel">—</em></div>
-      <div id="heatTrack">
-        <div id="heatFill"></div>
-        <div id="heatTicks"><i style="left:40%"></i><i style="left:65%"></i><i style="left:85%"></i></div>
-      </div>
-    </div>
+    <div id="streak"></div>
     <div id="shop">
       <!-- Title, the two verbs and the tabs share ONE sticky bar. Two
            `position:sticky` siblings both pinned to the same top overlap each
@@ -408,8 +394,10 @@
 
 <script type="module">
 import * as E from './engine.js';
+import * as Art from './art.js';
+import { makeBackdrop, makeSprites } from '../../shared/backdrop.js';
 import { makeFit } from '../../shared/fit.js';
-import { glowStroke, glowDot, glowDots, dim, inkDot, extrudeRect, extrudeDisc, GLOW_PASSES_CHEAP, DOT_PASSES_CHEAP } from '../../shared/glow.js';
+import { glowDots, dim } from '../../shared/glow.js';
 import { makeFx } from '../../shared/fx.js';
 import { best, submit } from '../../shared/scores.js';
 import { recordProgress } from '../../shared/unlocks.js';
@@ -456,7 +444,7 @@ const fx = {
   burst(x, y, col, n = 10) {
     hitPending = true;
     if (reduce) return;
-    if (n >= 12) waves.ring(x, y, col, 16 + n * 1.6);
+    if (n >= 12) { waves.ring(x, y, col, 16 + n * 1.6); addPuff(x, y, 14 + n); }
     for (let i = 0; i < n; i++) {
       const a = Math.random() * TAU, sp = 40 + Math.random() * 140;
       world.bits.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: .35 + Math.random() * .4, col });
@@ -509,6 +497,7 @@ function writeResearch(r) {
   try { localStorage.setItem(RESEARCH_KEY, JSON.stringify(r)); } catch {}
 }
 
+const SS = 2;
 const world = E.createWorld({
   fx, assist: isTouch, drops: readDrops(), research: readResearch(),
 });
@@ -517,7 +506,10 @@ E.spawnWave(world);
 // one board, portrait, with a thumb rest below the cannon (DECISIONS 2026-10-14)
 const board = { w: world.L.W, h: world.L.H };   // makeFit re-reads this
 W = world.L.W; H = world.L.H;
-cv.width = W; cv.height = H;
+/* Two backing pixels per board unit. Every phone this is played on shows at least
+   two, and at one a craft's plates and rivets are mush. Drawing stays in units. */
+cv.width = W * SS; cv.height = H * SS;
+ctx.setTransform(SS, 0, 0, SS, 0, 0);
 document.documentElement.style.setProperty('--board-max', W + 'px');
 
 /* ---------- input ---------- */
@@ -739,7 +731,7 @@ syncBest();
     else if (world.shopOpen && !$('shop').classList.contains('on')) { saveNow(); openShop(); }
     sync();
   }
-  waves.step(dt);
+  waves.step(dt); stepPuffs(dt); stepRecoil(dt);
   draw();
   requestAnimationFrame(frame);
 }
@@ -899,7 +891,7 @@ function renderShop(bought) {
      the only thing on the screen that answers "is this mount any good". Side by
      side, the drawing labels the numbers and the numbers explain the drawing,
      and the pair costs about the height the portrait alone used to. The gun is
-     drawn raised (see PORTRAIT_ANGLE) so it fits a tall narrow column rather
+     drawn raised so it fits a tall narrow column rather
      than the wide letterbox it needed lying flat. */
   const card = document.createElement('div');
   card.className = 'gunCard';
@@ -1284,10 +1276,7 @@ function renderOverview(host) {
     el.className = 'empCard';
     el.style.setProperty('--tab', G.col);
 
-    /* The portrait draws in a fixed 420x190 space, so the canvas has to *be*
-       420x190 — it was 260x110, which drew the art at full size into a smaller
-       bitmap and showed the top-left corner of each gun. CSS scales it down to
-       the card; the backing store keeps the drawing's own coordinates. */
+    // the canvas is the drawing's own space; CSS scales it to the card
     const pc = document.createElement('canvas');
     pc.width = PORTRAIT_W; pc.height = PORTRAIT_H;
     el.appendChild(pc);
@@ -1705,386 +1694,18 @@ function buyResearch(buy) {
   sync();
 }
 
-/* ---------- cannon portraits ----------
-
-   A large side-on drawing of one gun type, for its tab in the shop. Same
-   vector/CRT vocabulary as the board — glowStroke for lit edges, a dark body
-   fill so each part reads as solid rather than as an outline, and an offset
-   back face for depth. Deliberately *not* a second art style: the portrait
-   should look like the thing on the board, drawn bigger and with the detail
-   there is no room for at 40px.
-
-   Redrawn at v49 from a design canvas, one gun at a time, and the geometry
-   below is that canvas's, coordinate for coordinate — so a change should be
-   drawn there (or on the bench) first and ported, not nudged here. Each gun
-   keeps the mount it had, because the mount is read before the barrel:
-
-     towed   outriggers on screw jacks    cannon, mortar
-     bunker  sloped armoured casemate     autocannon
-     deck    bolted plate and drum        railgun
-     mound   a ball behind a low lip      ion cannon
-
-   The ion's mound lost its back berm in the redraw — the ball sits behind the
-   near lip only, which keeps "dug in" and stops it reading as a hill.
-
-   Every defender is a sphere, so every gun pivots on one: a small lit ball at
-   the trunnion, and for the ion a big armoured ball that *is* the mount. */
-
-/* The drawing space is 420 wide, ground line at y=357, and was drawn 372 tall.
-   The top of that is sky at every elevation the game uses, so the bitmap is
-   cropped by PORTRAIT_CROP and the drawing shifted up to match — one
-   coordinate space, less dead card. The crop leaves room for the bench's
-   elevation slider to reach ~80° without clipping a muzzle. */
-const PORTRAIT_W = 420, PORTRAIT_H = 312, PORTRAIT_CROP = 60;
-const PORTRAIT_ANGLE = -1.05;
-
-/** How many barrels the *portrait* draws, however many the mount has.
- *
- *  Two. Asked for at v45, and it is a drawing problem rather than a data one:
- *  the portrait is a side elevation, so flanking barrels stack vertically in
- *  it and a third one lands where the eye reads the gun's own silhouette —
- *  three parallel tubes at portrait scale is a bundle, not a gun. The board art
- *  draws every barrel a mount really has (`BARREL_OFFSETS` there is unclamped),
- *  which is where the count matters, because that is where the rounds come out.
- *  The card's text still says "3 barrels", so nothing is hidden — only undrawn.
- *
- *  The second barrel is drawn on the *upper* side of the main one, although
- *  the engine's offset is positive. Below, it would run through the cannon's
- *  recoil cylinder and the mortar's elevating screw; a side elevation has no
- *  "which side" a viewer can check, so the portrait takes the side that is
- *  clear. The board draws the real offsets. */
-const PORTRAIT_MAX_BARRELS = 2;
-
-/** Each gun's elevation relative to PORTRAIT_ANGLE. The railgun and the
- *  autocannon are flatter, direct-fire weapons; the mortar is steeper. The
- *  bench's slider moves PORTRAIT_ANGLE, so these keep their offsets from it. */
-const PORTRAIT_RISE = { standard: 0, auto: 0.42, rail: 0.35, mortar: -0.38, ion: 0 };
-
-/** The hot colour per gun: muzzles, bores, bolts and cores. A pale tint of the
- *  gun's own colour rather than white, so a lit point still says which gun. */
-const GUN_HOT = {
-  standard: '#f7e3a1', auto: '#d6f0a8', rail: '#d2ecfb', mortar: '#ffc0a8', ion: '#e3d2ff',
-};
-
-/** The handful of drawing verbs the portraits are written in. Each solid part
- *  is a dark fill with a glowing rim, painted in order, so a later part hides
- *  an earlier one's glow the way it would hide the part itself. */
-function portraitKit(g, col, hot) {
-  const BODY = '#182c38', BACK = '#0d1a22', FAR = '#132430', HOLE = '#050b0d';
-  let rot = 0;                              // how far the current frame is turned
-  const trace = (c, pts) => {
-    pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y));
-    c.closePath();
-  };
-  // arcTo rather than roundRect, which node-canvas (the render tests) lacks
-  const rrect = (c, x, y, w, h, r) => {
-    if (!r) { c.rect(x, y, w, h); return; }
-    c.moveTo(x + r, y);
-    c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
-    c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r);
-    c.closePath();
-  };
-  const solid = (path, fill, w, a) => {
-    g.beginPath(); path(g); g.fillStyle = fill; g.fill();
-    glowStroke(g, path, col, w, undefined, a);
-  };
-  const K = {
-    poly: (pts) => solid(c => trace(c, pts), BODY, 2, 1),
-    back: (pts) => solid(c => trace(c, pts), BACK, 1.2, 0.35),
-    hole: (pts) => solid(c => trace(c, pts), HOLE, 1, 0.6),
-    rect: (x, y, w, h, r = 0) => solid(c => rrect(c, x, y, w, h, r), BODY, 2, 1),
-    rectBack: (x, y, w, h, r = 0) => solid(c => rrect(c, x, y, w, h, r), BACK, 1.2, 0.35),
-    // the far side of a cluster: dimmer fill and rim, so it sits behind
-    rectFar: (x, y, w, h, r = 0) => solid(c => rrect(c, x, y, w, h, r), FAR, 1.6, 0.6),
-    ell: (cx, cy, rx, ry) => solid(c => c.ellipse(cx, cy, rx, ry, 0, 0, TAU), BODY, 2, 1),
-    shape: (path, fill = BODY, w = 2) => solid(path, fill, w, 1),
-    line: (x1, y1, x2, y2, w = 1.6, a = 1) =>
-      glowStroke(g, c => { c.moveTo(x1, y1); c.lineTo(x2, y2); }, col, w, undefined, a),
-    faint: (x1, y1, x2, y2) => K.line(x1, y1, x2, y2, 1.1, 0.55),
-    ring: (cx, cy, rx, ry) =>
-      glowStroke(g, c => c.ellipse(cx, cy, rx, ry, 0, 0, TAU), col, 1.1, undefined, 0.55),
-    /** A wide soft band — a belt, a cable — rather than an edge. */
-    band: (path, w, a) => glowStroke(g, path, col, w, [[1.6, 0.1], [1, a]]),
-    ink: (x, y, w, h) => { g.fillStyle = HOLE; g.fillRect(x, y, w, h); },
-    spark: (x, y, r) => glowDot(g, x, y, r, hot),
-    sparkEll: (cx, cy, rx, ry) => {
-      g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = hot;
-      for (const [m, a] of [[1.8, 0.18], [1, 1]]) {
-        g.globalAlpha = a;
-        g.beginPath(); g.ellipse(cx, cy, rx * m, ry * (1 + (m - 1) * 0.4), 0, 0, TAU); g.fill();
-      }
-      g.restore();
-    },
-    hotLine: (path, w = 1.6, a = 0.75) => glowStroke(g, path, hot, w, undefined, a),
-    dashed: (path, w, a, dash) => {
-      g.save(); g.globalCompositeOperation = 'lighter'; g.setLineDash(dash);
-      g.strokeStyle = hot; g.globalAlpha = a; g.lineWidth = w;
-      g.beginPath(); path(g); g.stroke();
-      g.restore();
-    },
-    ground: () => K.line(14, 357, 406, 357, 1.6, 0.45),
-    /** A defender's sphere: lit from the upper left, whatever frame it is
-     *  drawn in — the highlight is counter-rotated so it never swings round
-     *  with the barrel. */
-    sphere: (cx, cy, r, w = 2.2) => {
-      const grad = g.createRadialGradient(cx - r * 0.26, cy - r * 0.32, 0, cx, cy, r * 1.15);
-      grad.addColorStop(0, '#3a5d70'); grad.addColorStop(1, BACK);
-      solid(c => c.arc(cx, cy, r, 0, TAU), grad, w, 1);
-      K.hotLine(c => c.arc(cx, cy, r * 0.74, 3.40 - rot, 4.49 - rot), r > 20 ? 1.8 : 1.6);
-    },
-    /** Draw `fn` in a frame at (x, y) turned by `ang` — the barrel's frame. */
-    at: (x, y, ang, fn) => {
-      g.save(); g.translate(x, y); g.rotate(ang);
-      const was = rot; rot += ang; fn(); rot = was;
-      g.restore();
-    },
-    /** A point given in a turned frame, brought back out into this one. */
-    from: (x, y, ang, lx, ly) =>
-      [x + Math.cos(ang) * lx - Math.sin(ang) * ly, y + Math.sin(ang) * lx + Math.cos(ang) * ly],
-    /** A straight member from one point to another, `half` either side. */
-    strut: (x0, y0, x1, y1, half) => {
-      const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1;
-      const nx = -dy / L * half, ny = dx / L * half;
-      K.poly([[x0 + nx, y0 + ny], [x1 + nx, y1 + ny], [x1 - nx, y1 - ny], [x0 - nx, y0 - ny]]);
-      return { dx, dy, nx, ny };
-    },
-  };
-  return K;
-}
-
-/** The field carriage the cannon and the mortar share: a cross of outriggers
- *  on screw jacks, seen from the side, with the traversing body on a pedestal.
- *  The mortar standing on the cannon's carriage is deliberate — the two are
- *  the field guns, and the family resemblance says so. */
-function portraitTowed(K) {
-  K.ground();
-  K.back([[117, 330], [37, 346], [37, 352], [117, 340]]);
-  K.back([[153, 330], [233, 346], [233, 352], [153, 340]]);
-  K.poly([[112, 334], [32, 350], [32, 356], [112, 344]]);
-  K.poly([[148, 334], [228, 350], [228, 356], [148, 344]]);
-  K.rect(29, 341, 8, 11); K.rect(19, 352, 28, 5);
-  K.rect(224, 341, 8, 11); K.rect(214, 352, 28, 5);
-  K.back([[109, 342], [161, 342], [153, 322], [117, 322]]);
-  K.poly([[104, 346], [156, 346], [148, 326], [112, 326]]);
-  K.rect(118, 350, 24, 7);
-  K.ell(130, 325, 32, 5);
-  K.poly([[108, 322], [158, 322], [152, 300], [124, 290], [110, 302]]);
-}
-
-/** One drawing per gun: (kit, elevation in radians, whether a second barrel
- *  shows). Parts are listed back to front. */
-const PORTRAIT_ART = {
-  /* The field piece: a tapered tube with a ported muzzle brake, a recoil
-     cradle with its cylinder slung underneath, the breech swung down behind
-     the trunnion, and the equilibrator strut tying the cradle to the
-     carriage — the triangle that makes it read as artillery. */
-  standard(K, elev, twin) {
-    portraitTowed(K);
-    K.faint(116, 314, 150, 314);
-    K.at(132, 304, elev, () => {
-      K.back([[21, -4], [237, -1], [237, 9], [21, 12]]);
-      if (twin) {
-        K.rectBack(33, -21, 161, 10);
-        K.poly([[28, -24], [189, -23], [189, -15], [28, -14]]);
-        K.rect(182, -25.5, 9, 13, 1.5);
-        K.sparkEll(191, -19, 1.4, 3);
-      }
-      K.rectBack(-35, -8, 56, 24);
-      K.rect(-40, -12, 56, 24);
-      K.line(-34, -7, -34, 7);
-      K.poly([[16, -8], [232, -5], [232, 5], [16, 8]]);
-      K.line(124, -8.5, 124, 8.5);
-      K.rect(20, -15, 78, 30, 2);
-      if (twin) K.rect(22, -27, 10, 16, 1.5);   // the clamp carrying the second tube
-      K.faint(26, -11, 92, -11); K.faint(26, 11, 92, 11);
-      K.rect(28, 15, 62, 11, 2);
-      K.line(74, 15, 74, 26);
-      K.rect(214, -9, 26, 18, 1.5);
-      for (const [x, y] of [[219, -8], [228, -8], [219, 3], [228, 3]]) K.ink(x, y, 4, 5);
-      K.sparkEll(240, 0, 1.8, 4.5);
-    });
-    // the equilibrator, from the carriage to the underside of the cylinder
-    const [wx, wy] = K.from(132, 304, elev, 64, 26);
-    const s = K.strut(156, 318, wx, wy, 4);
-    const gx = 156 + s.dx * 0.62, gy = 318 + s.dy * 0.62;
-    K.line(gx + s.nx, gy + s.ny, gx - s.nx, gy - s.ny);
-    K.spark(wx, wy, 2.6);
-    K.sphere(132, 304, 15);
-    K.spark(132, 304, 2.6);
-  },
-
-  /* A six-barrel rotary on an armoured casemate. Four tubes show side-on, the
-     far two dimmer; all six bores show on the muzzle face, which is where they
-     can actually be counted. A belt of rounds feeds the drum. */
-  auto(K, elev, twin) {
-    K.ground();
-    K.back([[68, 354], [94, 296], [182, 296], [212, 354]]);
-    K.poly([[62, 357], [88, 300], [176, 300], [206, 357]]);
-    K.faint(75, 330, 192, 330);
-    K.hole([[98, 314], [128, 314], [128, 320], [98, 320]]);
-    for (const x of [80, 116, 152, 188]) K.spark(x, 346, 1.4);
-    K.ell(132, 300, 36, 5);
-    K.poly([[104, 300], [160, 300], [152, 276], [112, 276]]);
-    K.at(132, 262, elev, () => {
-      const belt = (c) => { c.moveTo(-28, -8); c.bezierCurveTo(-54, -8, -64, 26, -52, 48); };
-      K.band(belt, 8, 0.35);
-      K.dashed(belt, 4, 0.7, [2, 3]);
-      if (twin) {
-        // a smaller three-barrel pod riding above the drum
-        K.rect(22, -40, 100, 3.4); K.rect(22, -35.7, 102, 3.4); K.rect(22, -31.4, 100, 3.4);
-        K.rect(84, -43, 7, 18, 1.5);
-        K.ell(123, -34, 3, 9);
-        for (const y of [-39, -34, -29]) K.spark(123, y, 1.3);
-        K.rect(-18, -43, 42, 18, 3);
-      }
-      K.rectBack(-26, -19, 62, 46, 4);
-      K.rectFar(30, -17.5, 122, 5, 1); K.rectFar(30, -7.5, 124, 5, 1);
-      K.rect(30, 2.5, 124, 5, 1); K.rect(30, 12.5, 122, 5, 1);
-      K.rect(-30, -23, 62, 46, 4);
-      K.faint(-12, -23, -12, 23); K.faint(8, -23, 8, 23);
-      K.rect(98, -21, 10, 42, 2);
-      K.ell(154, 0, 5, 20);
-      for (const [x, y] of [[157.7, 8.5], [154, 16], [150.3, 8.5],
-                            [150.3, -8.5], [154, -16], [157.7, -8.5]]) K.spark(x, y, 1.8);
-    });
-    K.sphere(132, 262, 15);
-    K.spark(132, 262, 2.6);
-  },
-
-  /* Open rails on a bolted deck: two rails held by spacer rings, a charge
-     line between them with the round on it, and a finned power unit behind
-     the trunnion cabled down to the drum. No tube — the rail is the one gun
-     that has nothing around its round. A second barrel is a third rail above,
-     sharing the upper one: a second, shorter bore. */
-  rail(K, elev, twin) {
-    K.ground();
-    K.back([[46, 354], [62, 336], [214, 336], [230, 354]]);
-    K.poly([[40, 357], [56, 340], [208, 340], [224, 357]]);
-    for (const x of [62, 92, 172, 202]) K.spark(x, 350, 1.4);
-    K.rectBack(110, 298, 56, 42); K.rect(104, 302, 56, 38);
-    K.ell(132, 302, 28, 6);
-    K.faint(104, 316, 160, 316); K.faint(104, 328, 160, 328);
-    K.poly([[114, 302], [118, 280], [126, 276], [128, 302]]);
-    K.poly([[150, 302], [146, 280], [138, 276], [136, 302]]);
-    K.band(c => { c.moveTo(160, 332); c.bezierCurveTo(196, 332, 200, 296, 110, 300); }, 5, 0.45);
-    K.at(132, 280, elev, () => {
-      const top = twin ? -46 : -20, h = twin ? 66 : 40;
-      K.rectBack(-46, top + 4, 66, h, 3); K.rect(-50, top, 66, h, 3);
-      for (const x of [-42, -34, -26, -18]) K.line(x, top, x, top - 7);
-      K.hotLine(c => { c.moveTo(20, 0); c.lineTo(238, 0); }, 1.4, 0.5);
-      if (twin) {
-        K.hotLine(c => { c.moveTo(20, -27); c.lineTo(186, -27); }, 1.4, 0.5);
-        K.poly([[16, -44], [190, -42], [190, -37], [16, -37]]);
-      }
-      K.poly([[16, -17], [244, -15], [244, -10], [16, -10]]);
-      K.poly([[16, 10], [244, 10], [244, 15], [16, 17]]);
-      if (twin) {
-        K.rect(40, -46, 7, 66, 1.5); K.rect(100, -45, 7, 64, 1.5); K.rect(160, -44, 7, 62, 1.5);
-      } else {
-        K.rect(40, -20, 7, 40, 1.5); K.rect(100, -19, 7, 38, 1.5); K.rect(160, -18, 7, 36, 1.5);
-      }
-      K.rect(220, -17.5, 7, 35, 1.5);
-      K.spark(190, 0, 4);
-      if (twin) K.spark(150, -27, 3.4);
-      K.hotLine(c => { c.moveTo(244, -14); c.lineTo(244, -11); c.moveTo(244, 11); c.lineTo(244, 14); });
-    });
-    K.sphere(132, 280, 14);
-    K.spark(132, 280, 2.6);
-  },
-
-  /* The cannon's carriage with a short, fat, nearly vertical tube: rounded
-     base cap, two bands, a muzzle ring, and a screw jack with a hand wheel
-     holding it up. No drawn trajectory — the steepness says "lob". */
-  mortar(K, elev, twin) {
-    portraitTowed(K);
-    K.at(132, 304, elev, () => {
-      K.rectBack(-15, -11, 130, 30, 3);
-      if (twin) {
-        // a shorter tube alongside, clamped to the first
-        K.shape(c => {
-          c.moveTo(-2, -35.3); c.lineTo(-2, -16.7);
-          c.bezierCurveTo(-14, -16.7, -14, -35.3, -2, -35.3); c.closePath();
-        });
-        K.poly([[-2, -35.3], [78, -34.6], [78, -17.4], [-2, -16.7]]);
-        K.rect(74, -37, 9, 22, 1.5);
-        K.sparkEll(83, -26, 1.6, 7);
-      }
-      K.shape(c => {
-        c.moveTo(-6, -15); c.lineTo(-6, 15);
-        c.bezierCurveTo(-26, 15, -26, -15, -6, -15); c.closePath();
-      });
-      K.poly([[-6, -15], [104, -13.5], [104, 13.5], [-6, 15]]);
-      K.line(22, -14.5, 22, 14.5); K.line(58, -14, 58, 14);
-      if (twin) { K.rect(10, -38, 10, 24, 1.5); K.rect(48, -37, 8, 23, 1.5); }
-      K.rect(100, -17, 12, 34, 2);
-      K.sparkEll(112, 0, 2, 10);
-    });
-    // the screw jack, from the carriage up to the tube's underside
-    const [tx, ty] = K.from(132, 304, elev, 52, 15);
-    const s = K.strut(158, 322, tx, ty, 3);
-    for (const t of [0.33, 0.45, 0.57, 0.69]) {
-      const x = 158 + s.dx * t, y = 322 + s.dy * t;
-      K.faint(x + s.nx * 1.7, y + s.ny * 1.7, x - s.nx * 1.7, y - s.ny * 1.7);
-    }
-    const hx = 158 + s.dx * 0.39, hy = 322 + s.dy * 0.39;
-    K.line(hx + 2, hy, hx + 8, hy);
-    K.shape(c => c.arc(hx + 14, hy, 6, 0, TAU));
-    K.spark(tx, ty, 2.4);
-    K.sphere(132, 304, 15);
-    K.spark(132, 304, 2.6);
-  },
-
-  /* A big armoured ball behind a low earth lip, and out of it a stack of
-     skirted insulator discs ending in a second, smaller sphere that sparks.
-     The ball is the mount: seam band, a window onto the core, a sight pod on
-     top. Nothing here is a tube, which is the point — the ion cannon works on
-     a different principle, and should look like it. */
-  ion(K, elev, twin) {
-    K.ground();
-    K.at(132, 306, elev, () => {
-      if (twin) {
-        K.rect(26, -36, 12, 24, 1.5);
-        K.rect(38, -33, 100, 6);
-        for (let i = 0; i < 9; i++) K.ell(46 + i * 10, -30, 2.6, i % 2 ? 7 : 9);
-        K.sphere(146, -30, 12);
-        K.spark(146, -30, 3.5);
-      }
-      K.rect(36, -5, 142, 10);
-      for (let i = 0; i < 11; i++) K.ell(44 + i * 12, 0, 3.5, i % 2 ? 11 : 14);
-      K.sphere(196, 0, 18);
-      K.spark(196, 0, 5);
-      K.hotLine(c => {
-        c.moveTo(214, -4); c.lineTo(224, 2); c.lineTo(232, -3); c.lineTo(242, 3);
-        c.moveTo(210, 12); c.lineTo(218, 18); c.lineTo(222, 14);
-      }, 1.6, 1);
-    });
-    K.sphere(132, 306, 34, 2.4);
-    K.at(132, 306, elev, () => {
-      K.ring(-4, 0, 9, 33.5);
-      K.shape(c => c.arc(-4, 14, 10, 0, TAU), '#050b0d', 1.4);
-      K.spark(-4, 14, 5.5);
-      K.rect(26, -14, 14, 28, 2);
-      K.line(6, -33, 6, -36);
-      K.rect(-8, -46, 28, 11, 2);
-      K.spark(20, -40.5, 2.4);
-    });
-    // the near lip, last, so the ball sits behind it rather than on the ground
-    K.shape(c => {
-      c.moveTo(16, 363); c.bezierCurveTo(44, 358, 64, 334, 104, 330);
-      c.lineTo(162, 330); c.bezierCurveTo(202, 334, 224, 358, 252, 363); c.closePath();
-    });
-    K.faint(60, 352, 72, 346); K.faint(92, 342, 104, 339); K.faint(196, 348, 206, 354);
-  },
-};
-
+/* The shop draws the board's own gun, larger: one drawing, so the gun you pay
+   for is the gun you get, extra barrels and their ammunition included. */
+const PORTRAIT_W = 420, PORTRAIT_H = 312, PORTRAIT_R = 43;
+/** Elevation each gun is shown at: flat for the direct-fire ones. */
+const PORTRAIT_ANGLE = { standard: -1.0, auto: -.72, rail: -.72, mortar: -1.2, ion: -1.0 };
 function drawCannonPortrait(g, type, barrels = 1) {
-  barrels = Math.min(barrels, PORTRAIT_MAX_BARRELS);
-  const t = PORTRAIT_ART[type] ? type : 'standard';
-  g.clearRect(0, 0, PORTRAIT_W, PORTRAIT_H);
   g.save();
-  g.translate(0, -PORTRAIT_CROP);
-  const K = portraitKit(g, E.GUN_TYPES[t].col, GUN_HOT[t]);
-  PORTRAIT_ART[t](K, PORTRAIT_ANGLE + PORTRAIT_RISE[t], barrels > 1);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, PORTRAIT_W, PORTRAIT_H);
+  g.translate(178, PORTRAIT_H - PORTRAIT_R * 2.15);
+  const offs = (E.BARREL_OFFSETS[barrels] || []).map(o => o / gunRadius(4) * PORTRAIT_R);
+  Art.drawGun(g, type, PORTRAIT_R, PORTRAIT_ANGLE[type], offs);
   g.restore();
 }
 
@@ -2198,8 +1819,9 @@ function drawCallout() {
    craft just hit is drawn again on top, which is how sweeping fire finds them.
    One fill for the lot, however many craft are up there. */
 const BEAM = 0.13;                 // half-angle of the light, in radians
+const isBlackout = () => world.chains.length > 0 && E.waveTheme(world.wave).id === 'blackout';
 function drawBlackout() {
-  if (!world.chains.length || E.waveTheme(world.wave).id !== 'blackout') return;
+  if (!isBlackout()) return;
   const { FLOOR } = world.L, b = world.battery, cx = W / 2, far = H * 1.4;
   const g = ctx.createLinearGradient(0, FLOOR * 0.7, 0, FLOOR * 0.9);
   g.addColorStop(0, 'rgba(5,10,13,.8)'); g.addColorStop(1, 'rgba(5,10,13,0)');
@@ -2220,7 +1842,7 @@ function drawBlackout() {
     for (let i = 0; i < ch.segs.length; i++) {
       if (!(ch.segs[i].flash > 0)) continue;
       const sp = E.segPos(world.path, world.pathLen, ch, i);
-      if (!sp.off) drawSegment(ch.segs[i], sp, E.segHeading(world.path, world.pathLen, ch, i), i, ch.segs.length - 1);
+      if (!sp.off) drawSegment(ch.segs[i], sp, E.segHeading(world.path, world.pathLen, ch, i), ch.segs.length - 1);
     }
   }
 }
@@ -2271,365 +1893,161 @@ function drawSwarm() {
   const swarm = world.swarm;
   if (!swarm || !swarm.length) return;
 
-  /* Cheap on purpose, and measured: at v45 the escort is up to 104 motes, and
-     drawing each one as a full `cube()` — two fills and three glow strokes,
-     eight passes in all — cost 10.9ms a frame in the harness, more than the
-     entire rest of the board. A mote is five pixels across; the extrusion and
-     the joining edges it was paying for are invisible at that size.
-
-     So: one dark fill for the body, one cheap two-pass glow for the outline.
-     Still a square, still the escort's own colour, still darkening as it takes
-     damage — the three things that carry meaning, which is the same trade
-     Choke Point's crowd mode makes and for the same reason. */
-  ctx.save();
+  // health as brightness, in quarters so there are only ever a few sprites
+  const size = E.SWARM_R * 2.1;
   for (const m of swarm) {
     if (m.off) continue;
-    const size = E.SWARM_R * 2.1 * perspScale(m.y);
-    const half = size / 2;
-    /* Health as brightness, the language the rest of the board speaks: a mote
-       that has taken a round goes dark rather than growing a bar over it. */
-    const lit = m.maxhp > 1 ? 0.45 + 0.55 * Math.max(0, m.hp / m.maxhp) : 1;
-    const col = m.flash > 0 ? '#ffffff' : dim(E.SWARM_COL, lit);
-    ctx.fillStyle = 'rgba(22,26,44,.92)';
-    ctx.fillRect(m.x - half, m.y - half, size, size);
-    glowStroke(ctx, c => c.rect(m.x - half, m.y - half, size, size),
-      col, 1.1, GLOW_PASSES_CHEAP, m.flash > 0 ? 1 : 0.85);
+    const q = m.maxhp > 1 ? Math.ceil(Math.max(0, m.hp / m.maxhp) * 4) : 4, hit = m.flash > 0;
+    blit(`mote:${q}:${hit ? 1 : 0}`, size, m.x, m.y, g => Art.drawMote(g, size, q / 4, hit), perspScale(m.y));
   }
-  ctx.restore();
 }
 
-/* ---------- segment rendering ---------- */
+/* ---------- the machines ----------
 
-// a rounded rect path, centerd on origin
-function roundRectPath(w, h, r) {
-  const x = -w / 2, y = -h / 2;
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-}
+   Drawing lives in art.js. Each machine is painted once per thing that changes
+   its picture (kind, quarter turn, fifth of its health; a gun's type and
+   barrels) and blitted; size, aim and recoil are transforms on top. */
+const backdrop = makeBackdrop(ctx, W, H, SS);
+const blit = makeSprites(ctx, SS);
 
-// lighten/darken a hex color by a signed amount
-function shade(hex, amt) {
-  const n = parseInt(hex.slice(1), 16);
-  let r = (n >> 16) + amt, g = ((n >> 8) & 255) + amt, b = (n & 255) + amt;
-  r = Math.max(0, Math.min(255, r));
-  g = Math.max(0, Math.min(255, g));
-  b = Math.max(0, Math.min(255, b));
-  return `rgb(${r},${g},${b})`;
-}
+/** Craft are drawn a little wider than they are hit (`seg.r` is the hitbox and
+ *  is never touched), and still leave a gap inside SEGMENT_SPACING. */
+const CRAFT_SIZE = 2.5;
 
-// draw one segment as an oriented, lit plate. `idx` gives each plate a slight
-// size cadence so a run of them reads as overlapping armor.
-function drawSegment(seg, sp, heading, idx, bodyLeft = 0) {
-  const K = E.KIND[seg.kind];
-  const dmgT = 1 - seg.hp / seg.maxhp;
-  const ang = Math.atan2(heading.y, heading.x);
-  const now = performance.now();
-
-  // plate dimensions: longer than the spacing so consecutive plates overlap
-  // into a continuous armored body, and clearly longer than wide so each
-  // points forward
-  /* Square, and square on purpose: the invaders are cubes and the defenders are
-     spheres, everywhere, without exception. These were elongated plates, which
-     read as a single armored body — but the fiction is a column of individual
-     craft, and a chain of cubes says that better as well as matching the other
-     games. Kept slightly long so the direction of travel still reads. */
-  /* Square, and sized to sit *inside* `SEGMENT_SPACING` (42) so consecutive
-     craft don't touch. The previous 2.8×2.4 was wider than the old 30px
-     spacing, so a chain fused into one continuous fence and the individual
-     craft were invisible — bigger squares only read as bigger if there is a
-     gap between them, which is why the engine's spacing went up alongside.
-     Draw-size only: `seg.r` is the collision radius and is untouched. */
-  /* Scaled by depth: a craft at the top of the board is further away. Draw-size
-     only — `seg.r` is the collision radius and is deliberately untouched. */
-  const persp = perspScale(sp.y);
-  const long = seg.r * 2.7 * persp, wide = seg.r * 2.7 * persp;
-  const corner = 0;
-
-  ctx.save();
-  ctx.translate(sp.x, sp.y);
-  ctx.rotate(ang);
-
-  const base = seg.flash > 0 ? '#ffffff' : K.col;
-
-  /* A dark body with a lit rim, not a gradient-filled plate. Each craft in the
-     column reads as a cube with its running lights on, which is what the other
-     three games do and what the setting asks for.
-
-     Damage is now the *only* health readout — the hp number that used to sit
-     on tough segments is gone — so the dim has to carry it alone and reaches
-     much further down than it used to (0.25 at death, not 0.45). It applies
-     to the body and the hairline rim too, both of which were previously
-     damage-independent and kept a dying craft looking half-lit. */
-  const lit = 0.25 + 0.75 * (seg.hp / seg.maxhp);
-
-  /* A second, darker face offset behind the front one, *and* the four edges
-     joining the two — this is hand-rolled rather than using the shared
-     `cube()` because these are oblong (long ≠ wide) and already inside a
-     rotated frame, but the joining edges are exactly what cube() draws and
-     what this was missing. Without them two offset rectangles read as two
-     rectangles; with them the thing reads as a box. */
-  const depth = Math.max(2, wide * 0.28);
-  const dx = depth * 0.55, dy = depth;
-  const hx = long / 2, hy = wide / 2;
-
-  /* Both faces are lifted well above the board color, exactly as Choke
-     Point's towers are: at a near-black fill the body vanished into the
-     background and the craft read as a hollow outline rather than a solid
-     object. The back face stays darker than the front so the offset reads
-     as depth rather than as a second, equal square. */
-  ctx.save();
-  ctx.translate(dx, dy);
-  roundRectPath(long, wide, corner);
-  ctx.fillStyle = dim('rgba(13,26,34,.98)', lit);
-  ctx.fill();
-  ctx.restore();
-  glowStroke(ctx, () => { ctx.translate(dx, dy); roundRectPath(long, wide, corner); ctx.translate(-dx, -dy); },
-    base, 1, [[4, 0.05], [2, 0.10]], lit);
-
-  // the two visible sides, lit faintly in the craft's own colour
-  ctx.save();
-  ctx.fillStyle = base;
-  const sideAlpha = ctx.globalAlpha;
-  for (const [alpha, x0, y0, x1, y1] of [[.5, hx, -hy, hx, hy], [.34, hx, hy, -hx, hy]]) {
-    ctx.globalAlpha = sideAlpha * alpha * lit;
-    ctx.beginPath();
-    ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x1 + dx, y1 + dy); ctx.lineTo(x0 + dx, y0 + dy);
-    ctx.closePath(); ctx.fill();
-  }
-  ctx.restore();
-
-  // the joining edges: the silhouette corners linked front face to back
-  glowStroke(ctx, (c) => {
-    for (const [px, py] of [[hx, -hy], [hx, hy], [-hx, hy]]) {
-      c.moveTo(px, py); c.lineTo(px + dx, py + dy);
-    }
-  }, base, 1, [[3, 0.07], [1.2, 0.18]], lit);
-
-  roundRectPath(long, wide, corner);
-  ctx.fillStyle = dim('rgba(24,44,56,.98)', lit);
-  ctx.fill();
-  ctx.save();
-  ctx.fillStyle = base;
-  ctx.globalAlpha *= .18 * lit;
-  ctx.fillRect(-hx, -hy, long, wide);
-  ctx.restore();
-
+function drawSegment(seg, sp, heading, bodyLeft = 0) {
+  const s = seg.r * CRAFT_SIZE, k = perspScale(sp.y), now = performance.now();
+  const turn = Math.round(Math.atan2(heading.y, heading.x) / (Math.PI / 2)) & 3;
+  /* Damage is the only health readout there is: a number on a craft is
+     something to read on a board where you are aiming. */
+  const q = Math.max(1, Math.ceil(seg.hp / seg.maxhp * 5));
+  blit(`${seg.kind}:${turn}:${q}`, s * 1.05, sp.x, sp.y,
+    g => Art.drawCraft(g, seg.kind, s, turn * Math.PI / 2, q / 5), k);
   if (seg.flash > 0) {
-    glowStroke(ctx, () => roundRectPath(long, wide, corner), '#ffffff', 2.4,
-      GLOW_PASSES_CHEAP, Math.min(1, seg.flash * 8));
+    ctx.globalAlpha = Math.min(1, seg.flash * 7);
+    blit(`${seg.kind}:flash`, s * .9, sp.x, sp.y, g => Art.drawFlash(g, s), k);
+    ctx.globalAlpha = 1;
   }
-  glowStroke(ctx, () => roundRectPath(long, wide, corner), base, 1.8,
-    GLOW_PASSES_CHEAP, lit);
 
-  // outer rim, dimmed with everything else
-  roundRectPath(long, wide, corner);
-  ctx.lineWidth = 1.4;
-  ctx.strokeStyle = dim(K.ring, lit);
-  ctx.stroke();
+  const half = s / 2 * k;
+  if (seg.deflect > 0 && seg.kind !== 'head') {
+    // the round glanced off: the field across its bow lights up
+    ctx.save(); ctx.translate(sp.x, sp.y); ctx.rotate(turn * Math.PI / 2);
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(half + 3, -half - 3); ctx.lineTo(half + 3, half + 3); ctx.stroke();
+    ctx.restore();
+  }
+  if (E.KIND[seg.kind].regen && seg.hp < seg.maxhp) {
+    // mending: what tells you to finish it now
+    ctx.strokeStyle = `rgba(200,140,255,${.45 + .35 * Math.sin(now / 180)})`; ctx.lineWidth = 2;
+    ctx.strokeRect(sp.x - half - 4, sp.y - half - 4, half * 2 + 8, half * 2 + 8);
+  }
 
-  // --- per-type material detail ---
-  drawSegmentDetail(seg, K, long, wide, dmgT, now);
-
-  // damage: hairline cracks that deepen as HP drops
-  if (dmgT > 0.35 && seg.flash <= 0) {
-    ctx.strokeStyle = `rgba(255,180,150,${Math.min(0.7, dmgT)})`;
-    ctx.lineWidth = 1;
+  /* The command ship's armor, made visible. Rounds land on it and do nothing
+     while its escort lives, which is a mystery without a cue: the brackets close
+     in and brighten with every craft still behind it. */
+  if (seg.kind === 'head' && bodyLeft > 0) {
+    const prot = 1 - E.headDamageFactor(bodyLeft);      // 0 exposed, 1 sealed
+    const hit = seg.deflect > 0;
+    const d = half + 7 + (1 - prot) * 6 + (reduce ? 0 : Math.sin(now / 260) * 1.4), c = d * .42;
+    ctx.strokeStyle = hit ? '#ffffff' : `rgba(255,211,107,${.3 + prot * .6})`;
+    ctx.lineWidth = hit ? 3.4 : 1.4 + prot * 1.8;
     ctx.beginPath();
-    ctx.moveTo(-long * 0.15, -wide * 0.3);
-    ctx.lineTo(long * 0.05, wide * 0.1);
-    ctx.lineTo(-long * 0.1, wide * 0.35);
+    for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      ctx.moveTo(sp.x + sx * d, sp.y + sy * (d - c)); ctx.lineTo(sp.x + sx * d, sp.y + sy * d); ctx.lineTo(sp.x + sx * (d - c), sp.y + sy * d);
+    }
     ctx.stroke();
   }
-
-  ctx.restore();
-
-  // The head's body-armor, made visible. Without this the mechanic is a
-  // mystery: shots land on the head and simply do nothing, with no hint that
-  // the body behind it is the reason. The ring tightens and fades as the body
-  // is cleared, so "keep chewing and the head opens up" is readable at a glance.
-  if (seg.kind === 'head' && bodyLeft > 0) {
-    const prot = 1 - E.headDamageFactor(bodyLeft);      // 0 = exposed, →1 = sealed
-    const hit = seg.deflect > 0;
-    const pulse = reduce ? 0 : Math.sin(performance.now() / 260) * 1.6;
-    const rr = seg.r * 1.55 + (1 - prot) * 6 + pulse;
-    const col = hit ? '#ffffff' : '#c9a227';
-    const lw = hit ? 2.6 : 1 + prot * 1.6;
-    const alpha = hit ? 1 : 0.35 + prot * 0.6;
-    // four corner brackets, not a full halo — an armor-plating cue on the
-    // command ship rather than a target reticle drawn around a "head"
-    const half = Math.PI / 5;
-    for (const a of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) {
-      glowStroke(ctx, c => c.arc(sp.x, sp.y, rr, a - half, a + half), col, lw, GLOW_PASSES_CHEAP, alpha);
-    }
-  }
-
-  /* The hp number that used to sit on tough segments is gone. It was a
-     readable number on a board where you are aiming, not reading — and with
-     the chain now up to 72 craft long it was 72 little numbers competing with
-     the thing you actually track. Health is brightness instead (see `lit`
-     above), which is the same cue Choke Point's enemies use. */
 }
 
-// surface treatment specific to each segment type, drawn in the plate's
-// local rotated frame (long axis = x)
-function drawSegmentDetail(seg, K, long, wide, dmgT, now) {
-  if (seg.kind === 'head') {
-    /* A command ship, not a face. The previous version drew a center ridge
-       and two pale discs with red pupils near the leading edge — which is a
-       nose and two eyes, and read as a head no matter what the fiction said.
-       Nothing here is bilaterally paired across the center line any more:
-       the structure is a hull spine with an *offset* bridge block and
-       stepped deck plating, which reads as a vessel seen from above. */
-    const fwd = long * 0.5, half = wide * 0.5;
+/** The ball's radius: bigger guns while there is room, smaller as the row fills. */
+const gunRadius = (n) => n <= 3 ? 17 : n === 4 ? 14.4 : n === 5 ? 13.5 : 12;
 
-    // spine down the long axis, stopping short of the bow
-    ctx.strokeStyle = shade(K.col, 50);
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(-fwd * 0.66, 0); ctx.lineTo(fwd * 0.62, 0);
-    ctx.stroke();
-
-    // deck plating: ribs across the spine, tapering toward the bow
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = shade(K.col, 25);
-    for (const [x, k] of [[-fwd * 0.42, 0.74], [-fwd * 0.12, 0.60], [fwd * 0.2, 0.42]]) {
-      ctx.beginPath();
-      ctx.moveTo(x, -half * k); ctx.lineTo(x, half * k);
-      ctx.stroke();
-    }
-
-    // bridge: a raised block set off-center, so the silhouette is asymmetric
-    ctx.fillStyle = shade(K.col, 60);
-    roundRectPathAt(-fwd * 0.28, -half * 0.34, long * 0.2, wide * 0.26, 1);
-    ctx.fill();
-
-    // a single mast light at the bow — one, deliberately, since two would
-    // pair back up into eyes
-    ctx.fillStyle = 'rgba(224,80,60,.95)';
-    ctx.beginPath(); ctx.arc(fwd * 0.72, 0, 1.9, 0, TAU); ctx.fill();
-    return;
+/* Recoil is the shell's: a gun whose cooldown just went up has just fired. */
+const recoil = new WeakMap();
+function stepRecoil(dt) {
+  for (const g of world.battery.guns) {
+    const r = recoil.get(g) || { kick: 0, cool: 0 };
+    r.kick = g.cool > r.cool ? 1 : Math.max(0, r.kick - dt * 9);
+    r.cool = g.cool;
+    recoil.set(g, r);
   }
+}
 
-  if (K.shield) {
-    // a raised plate across the leading face (the +x edge is the front)
-    ctx.save();
-    ctx.fillStyle = seg.deflect > 0 ? '#ffffff' : shade(K.col, 40);
-    roundRectPathAt(long * 0.32, 0, long * 0.34, wide * 0.94, 3);
-    ctx.fill();
-    ctx.strokeStyle = seg.deflect > 0 ? '#ffffff' : '#bcd8f0';
-    ctx.lineWidth = 1.5; ctx.stroke();
-    // rivets
-    ctx.fillStyle = 'rgba(11,26,34,.9)';
-    for (const yy of [-wide * 0.28, wide * 0.28]) {
-      ctx.beginPath(); ctx.arc(long * 0.32, yy, 1.2, 0, TAU); ctx.fill();
+function drawBattery() {
+  const b = world.battery, tp = E.aimPoint(world), r = gunRadius(b.guns.length);
+  for (const g of b.guns) {
+    const a = Math.atan2(tp.y - b.y, tp.x - g.x), locked = g.locked > 0;
+    const kick = reduce ? 0 : recoil.get(g)?.kick || 0;
+    ctx.save(); ctx.translate(g.x, b.y);
+    Art.drawGun(ctx, g.type, r, a, E.BARREL_OFFSETS[E.barrelsOf(g)] || [], {
+      locked, kick: kick * kick,
+      put: (name, half, paint) => blit(`${g.type}:${r}:${name}`, half, 0, 0, paint),
+    });
+    if (g.x === W / 2) blit('lens:' + r, r * 2, 0, 0, c => Art.drawLens(c, r));
+    // a press answers at the muzzle even if the gun is still cooling
+    const flash = locked ? 0 : Math.max(kick, tapPulse * .6);
+    if (flash > .05) {
+      const m = Art.GUN_REACH[g.type] * r;
+      ctx.globalAlpha = Math.min(1, flash);
+      blit('flash:' + g.type, 26, Math.cos(a) * m, Math.sin(a) * m, c => Art.drawMuzzle(c, g.type, 26), .5 + flash * .5);
     }
     ctx.restore();
-    return;
-  }
 
-  if (seg.kind === 'volatile') {
-    // a glowing pressure cell in the middle
-    const pulse = 0.55 + 0.45 * Math.sin(now / 150);
-    const g = ctx.createRadialGradient(0, 0, 1, 0, 0, wide * 0.5);
-    g.addColorStop(0, `rgba(255,180,120,${pulse})`);
-    g.addColorStop(1, 'rgba(224,80,60,0)');
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(0, 0, wide * 0.5, 0, TAU); ctx.fill();
-    ctx.strokeStyle = `rgba(255,150,90,${0.4 + pulse * 0.4})`;
-    ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.arc(0, 0, wide * 0.28, 0, TAU); ctx.stroke();
-    return;
-  }
-
-  if (seg.kind === 'armored') {
-    // brushed-steel ribs along the length
-    ctx.strokeStyle = 'rgba(255,255,255,.10)';
-    ctx.lineWidth = 1;
-    for (const xx of [-long * 0.22, 0, long * 0.22]) {
-      ctx.beginPath();
-      ctx.moveTo(xx, -wide * 0.34); ctx.lineTo(xx, wide * 0.34);
-      ctx.stroke();
+    /* Heat under the gun it belongs to: "which of mine is about to lock" is
+       asked while looking here. Locked, the bar is full and drains back. */
+    const w = r * 3.6, x = g.x - w / 2, y = b.y + r * 2.25;
+    ctx.fillStyle = 'rgba(4,7,11,.9)'; ctx.fillRect(x - 1.5, y - 1.5, w + 3, 9);
+    ctx.fillStyle = '#232a36'; ctx.fillRect(x, y, w, 6);
+    const v = locked ? g.locked / (E.LOCK_TIME * E.stats(world, g).lock) : g.heat;
+    if (v > .02) {
+      ctx.fillStyle = locked || g.heat > .85 ? '#ff5a3c' : g.heat > .6 ? '#f0bd3c' : '#a8dd55';
+      ctx.fillRect(x, y, w * Math.min(1, v), 6);
     }
-    return;
-  }
-
-  if (K.regen && seg.hp < seg.maxhp) {
-    const pulse = 0.3 + 0.3 * Math.sin(now / 180);
-    ctx.strokeStyle = `rgba(180,120,220,${pulse})`;
-    ctx.lineWidth = 2;
-    roundRectPath(long + 5, wide + 5, 5);
-    ctx.stroke();
-    return;
-  }
-
-  if (K.railBonus) {
-    // a reinforcing lattice over the whole plate, not one face — unlike
-    // `shielded`'s directional plate, this reads as "armored all around"
-    // rather than "block this side"
-    ctx.strokeStyle = 'rgba(150,235,255,.55)';
-    ctx.lineWidth = 1;
-    for (const xx of [-long * 0.22, 0, long * 0.22]) {
-      ctx.beginPath();
-      ctx.moveTo(xx, -wide * 0.36); ctx.lineTo(xx, wide * 0.36);
-      ctx.stroke();
-    }
-    for (const yy of [-wide * 0.22, wide * 0.22]) {
-      ctx.beginPath();
-      ctx.moveTo(-long * 0.34, yy); ctx.lineTo(long * 0.34, yy);
-      ctx.stroke();
-    }
-    return;
-  }
-
-  if (K.splits) {
-    // hinge seam across the short axis, pulsing
-    const pulse = 0.55 + 0.45 * Math.sin(now / 200);
-    ctx.strokeStyle = `rgba(255,217,168,${pulse})`;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, -wide * 0.4); ctx.lineTo(0, wide * 0.4);
-    ctx.stroke();
-    // interlock teeth
-    ctx.fillStyle = `rgba(255,217,168,${pulse})`;
-    for (const yy of [-wide * 0.2, wide * 0.2]) {
-      ctx.beginPath(); ctx.arc(0, yy, 1.6, 0, TAU); ctx.fill();
-    }
-    return;
-  }
-
-  if (K.carries) {
-    // a small chevron marking cargo
-    ctx.strokeStyle = 'rgba(90,70,30,.7)';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(-long * 0.12, -wide * 0.18);
-    ctx.lineTo(long * 0.12, 0);
-    ctx.lineTo(-long * 0.12, wide * 0.18);
-    ctx.stroke();
-    return;
   }
 }
 
-// rounded rect at an offset (for sub-plates like the shield face)
-function roundRectPathAt(cx, cy, w, h, r) {
-  const x = cx - w / 2, y = cy - h / 2;
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
+/** Where the battery is looking. The light is the aim line: it leaves the lens
+ *  on the middle gun and turns off the wall the way a round does. */
+function drawAim() {
+  const b = world.battery, dark = isBlackout(), rays = [];
+  let x = W / 2, y = b.y, a = b.ang, run = 0;
+  for (let i = 0; i < 2; i++) {
+    const dx = Math.cos(a), dy = Math.sin(a);
+    const toWall = dx > .001 ? (W - 6 - x) / dx : dx < -.001 ? (6 - x) / dx : Infinity;
+    const len = Math.min(toWall, dy < 0 ? -y / dy : Infinity, 1100);
+    const wide = (d) => 3 + d * (dark ? Math.tan(BEAM * .72) : .022);
+    rays.push({ x, y, a, len, w0: wide(run), w1: wide(run + len), k: i ? .5 : 1 });
+    if (len !== toWall || dark) break;
+    x += dx * len; y += dy * len; run += len; a = Math.PI - a;
+  }
+  Art.drawSearchlight(ctx, rays);
+}
+
+/* Shell bursts, where rounds land hard. The shell's own, and few. */
+const puffs = [];
+const PUFF_LIFE = .5, MAX_PUFFS = 14;
+function addPuff(x, y, r) {
+  if (reduce) return;
+  puffs.push({ x, y, r, t: 0 });
+  if (puffs.length > MAX_PUFFS) puffs.shift();
+}
+function stepPuffs(dt) {
+  for (const p of puffs) p.t += dt;
+  while (puffs.length && puffs[0].t > PUFF_LIFE) puffs.shift();
+}
+function drawPuffs() {
+  for (const p of puffs) {
+    const u = p.t / PUFF_LIFE;
+    if (u >= 1) continue;
+    ctx.globalAlpha = (1 - u) * .9;
+    blit('puff', 40, p.x, p.y - u * 6, g => Art.drawPuff(g, 38), p.r / 38 * (.6 + u * .7));
+  }
+  ctx.globalAlpha = 1;
 }
 
 /* ---------- render ---------- */
 function draw() {
-  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#05080f'; ctx.fillRect(0, 0, W, H);
   const { path, pathLen, L } = world;
 
   /* Screen shake: translate *and* rotate everything, restored at the end of
@@ -2650,81 +2068,36 @@ function draw() {
     ctx.translate(-W / 2, -H / 2);
   }
 
-  /* The road, drawn leg by leg so it can *taper*: a constant-width band is the
-     single loudest thing telling you the board is flat. Each leg is stroked at
-     the width its own depth calls for, which is why this is a loop rather than
-     one path. */
-  /* The road as one filled ribbon that narrows with distance.
+  const hour = Art.hourFor(world.wave);
+  backdrop(hour, g => Art.paintField(g, L, path, pathLen, E.atS, hour));
 
-     Stroking it was the obvious approach and it failed twice. One stroke per
-     leg leaves a step at every corner where two widths meet; subdividing into
-     short overlapping strokes fixes the step and introduces a worse artefact,
-     because translucent round caps *accumulate alpha* where they overlap and
-     the road comes out beaded like a string of pearls. A single fill blends
-     once, so it does neither. */
-  {
-    const half = (y) => 17 * perspScale(y);
-    const left = [], right = [];
-    for (let i = 1; i < path.length; i++) {
-      const a = path[i - 1], b = path[i];
-      const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-      const nx = -(b.y - a.y) / len, ny = (b.x - a.x) / len;   // unit normal
-      const steps = Math.max(1, Math.ceil(len / 18));
-      for (let k = (i === 1 ? 0 : 1); k <= steps; k++) {
-        const t = k / steps;
-        const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t;
-        const h = half(y);
-        left.push({ x: x + nx * h, y: y + ny * h });
-        right.push({ x: x - nx * h, y: y - ny * h });
-      }
-    }
-    // near end brighter than far: atmosphere, on top of the narrowing
-    const grad = ctx.createLinearGradient(0, 0, 0, world.L.FLOOR || H);
-    grad.addColorStop(0, 'rgba(63,174,143,.055)');
-    grad.addColorStop(1, 'rgba(63,174,143,.12)');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    left.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
-    for (let i = right.length - 1; i >= 0; i--) ctx.lineTo(right[i].x, right[i].y);
-    ctx.closePath();
-    ctx.fill();
-  }
-
-  ctx.strokeStyle = 'rgba(224,80,60,.5)'; ctx.lineWidth = 1; ctx.setLineDash([7, 7]);
+  ctx.strokeStyle = 'rgba(255,110,84,.75)'; ctx.lineWidth = 2; ctx.setLineDash([9, 7]);
   ctx.beginPath(); ctx.moveTo(0, L.FLOOR); ctx.lineTo(W, L.FLOOR); ctx.stroke();
   ctx.setLineDash([]);
-  ctx.fillStyle = 'rgba(240,120,100,.85)'; ctx.font = '700 17px "Chivo Mono",monospace';
+  ctx.fillStyle = 'rgba(8,10,16,.72)'; ctx.fillRect(6, L.FLOOR - 28, 128, 24);
+  ctx.fillStyle = '#ff8f78'; ctx.font = '700 17px "Chivo Mono",monospace';
   ctx.fillText('BREACH LINE', 12, L.FLOOR - 9);
 
-  // A dark tether under the craft, so a chain reads as one linked formation
-  // rather than loose tokens. Deliberately narrower than a craft now that
-  // they no longer touch: it should look like something they are strung on,
-  // not like a band they are embedded in.
+  // the tow line: what makes a column one linked thing rather than loose craft
+  ctx.strokeStyle = 'rgba(150,176,196,.55)'; ctx.lineWidth = 3;
+  ctx.beginPath();
   for (const ch of world.chains) {
-    if (ch.segs.length < 2) continue;
-    // segment by segment, so the tether narrows with the craft it strings
-    ctx.strokeStyle = 'rgba(8,15,18,.85)';
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    let prev = null;
+    let on = false;
     for (let i = 0; i < ch.segs.length; i++) {
       const sp = E.segPos(path, pathLen, ch, i);
-      if (sp.off) { prev = null; continue; }
-      if (prev) {
-        ctx.lineWidth = 14 * perspScale((prev.y + sp.y) / 2);
-        ctx.beginPath();
-        ctx.moveTo(prev.x, prev.y); ctx.lineTo(sp.x, sp.y);
-        ctx.stroke();
-      }
-      prev = sp;
+      if (sp.off) { on = false; continue; }
+      on ? ctx.lineTo(sp.x, sp.y) : ctx.moveTo(sp.x, sp.y);
+      on = true;
     }
   }
+  ctx.stroke();
 
   for (const ch of world.chains) {
     for (let i = ch.segs.length - 1; i >= 0; i--) {
       const seg = ch.segs[i], sp = E.segPos(path, pathLen, ch, i);
       if (sp.off) continue;
       const heading = E.segHeading(path, pathLen, ch, i);
-      drawSegment(seg, sp, heading, i, ch.segs.length - 1);
+      drawSegment(seg, sp, heading, ch.segs.length - 1);
     }
     if (ch.recoil > 0 && ch.segs.length) {
       const hp = E.segPos(path, pathLen, ch, 0);
@@ -2739,25 +2112,14 @@ function draw() {
 
   drawSwarm();
   drawBlackout();
+  drawAim();
 
-  // thumb rest: the band below the cannon. Marked out so it reads as a place
-  // to hold rather than dead space, and kept dim so it never pulls the eye.
-  if (world.L.THUMB > 0) {
-    const top = H - world.L.THUMB;
-    const g = ctx.createLinearGradient(0, top, 0, H);
-    g.addColorStop(0, 'rgba(11,20,24,0)');
-    g.addColorStop(1, 'rgba(11,20,24,.55)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, top, W, world.L.THUMB);
-
-    ctx.strokeStyle = 'rgba(99,121,127,.22)';
-    ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(0, top); ctx.lineTo(W, top); ctx.stroke();
-
-    ctx.fillStyle = 'rgba(160,184,190,.8)';
+  // the sandbags in the backdrop mark the thumb rest; this says what it is for
+  if (L.THUMB > 0) {
+    ctx.fillStyle = 'rgba(190,204,214,.8)';
     ctx.font = '700 19px "Chivo Mono",monospace';
     ctx.textAlign = 'center';
-    ctx.fillText('HOLD & DRAG HERE', W / 2, top + 34);
+    ctx.fillText('HOLD & DRAG HERE', W / 2, H - L.THUMB + 74);
     ctx.textAlign = 'left';
   }
 
@@ -2810,34 +2172,11 @@ function draw() {
     ctx.globalAlpha = 1;
   }
 
-  // your ordnance is spherical, like everything on the defenders' side, and
-  // it is the brightest thing on the board because it is the thing you aim.
-  // Color is baked onto the shot at fire time (engine.js's fireGun) rather
-  // than read live off the battery here — a shot fired while cool must stay
-  // the color it was fired at, not flip to red mid-flight the instant the
-  // streak climbs into Critical after it already launched.
-  /* Rounds, batched by colour. Drawn one at a time this was the single most
-     expensive thing on the board: at five upgraded guns the screen holds ~80
-     rounds, and each cost a fill plus two `glowDot`s of four arcs apiece —
-     about 650 individual fills a frame, which is what the reported choppiness
-     was. Grouped, it is a handful of draw calls whatever the count. */
-  if (world.shots.length) {
-    const byCol = new Map();
-    for (const p of world.shots) {
-      let list = byCol.get(p.col);
-      if (!list) byCol.set(p.col, list = []);
-      list.push(p);
-    }
-    for (const [col, list] of byCol) {
-      ctx.fillStyle = col;
-      ctx.beginPath();
-      for (const p of list) { ctx.moveTo(p.x + p.r, p.y); ctx.arc(p.x, p.y, p.r, 0, TAU); }
-      ctx.fill();
-      glowDots(ctx, list, col);
-    }
-    // the white cores, one batch for the lot — they share a colour
-    glowDots(ctx, world.shots.map(p => ({ x: p.x, y: p.y, r: p.r * .5 })), '#ffffff');
-  }
+  /* Each gun's rounds have their own shape; the colour is baked on at fire time
+     (engine.js's fireGun) and says how hot the battery was running, so a round
+     never changes colour in flight. Batched by both. */
+  drawPuffs();
+  Art.drawRounds(ctx, world.shots, E.MORTAR_ARM);
   /* Debris, grouped so the canvas state is written once per group instead of
      twice per bit. Alpha is quantised to eighths to make the grouping possible;
      over a 0.35-0.75s fade on a 3px square that banding is invisible.
@@ -2865,264 +2204,9 @@ function draw() {
     ctx.globalAlpha = 1;
   }
 
-  /* ---------- board mounts ----------
+  drawBattery();
 
-     The shop portrait has 420px and can afford a cradle and a ring of bolt
-     lugs. This has about 60, is drawn once per emplacement per frame, and sits
-     behind the aim line with a column coming down at it. So it is not the
-     portrait shrunk: it is the one idea from each portrait that survives at
-     this size, and nothing else — ported at v49 from the same design canvas
-     as the portraits, at its board-scale sheet's numbers.
-
-     What survives is the mount's outline. Splayed legs, a flat slab, a sloped
-     block and a ball behind a lip are four different shapes at a glance, and
-     they are the same four the portraits establish — so the shop teaches the
-     board. The barrel then gets a few blocks to name the gun type, and every
-     gun pivots on a sphere, because defenders are spheres.
-
-     Plain strokes, not glowStroke: six mounts a frame, every frame, and the
-     portrait-grade glow is what the card is for.
-
-     `BOARD_MOUNT` mirrors the portrait's mount taxonomy deliberately; the two
-     must not drift, or a gun would be towed in the shop and dug in on the
-     board. */
-  const BOARD_MOUNT = { standard: 'towed', auto: 'bunker', rail: 'deck', mortar: 'towed', ion: 'mound' };
-
-  const MOUNT_BODY = '#1a2f37', MOUNT_BACK = '#0f1b20';
-  /** The footprint every mount works within, and what the heat gauge is sized to. */
-  const MOUNT_R = 18;
-
-  /** Trunnion heights, deliberately within 4px of each other. Each mount wants
-   *  its own — a casemate holds its gun higher than an earthwork does — but at
-   *  four different heights a row of six reads as a broken line, not a battery. */
-  const mountPivot = (m) => m === 'bunker' ? -13 : m === 'deck' ? -9 : m === 'mound' ? -9 : -11;
-
-  // the board's drawing verbs: dark body, coloured rim, in painter's order
-  const bPoly = (pts, lw = 1.6) => {
-    ctx.beginPath();
-    pts.forEach(([px, py], i) => i ? ctx.lineTo(px, py) : ctx.moveTo(px, py));
-    ctx.closePath(); ctx.fill(); ctx.lineWidth = lw; ctx.stroke();
-  };
-  const bRect = (x, y, w, h, lw = 1.6) => {
-    ctx.fillRect(x, y, w, h); ctx.lineWidth = lw; ctx.strokeRect(x, y, w, h);
-  };
-  const bEll = (cx, cy, rx, ry, lw = 1.6) => {
-    ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, TAU);
-    ctx.fill(); ctx.lineWidth = lw; ctx.stroke();
-  };
-  /** A defender's sphere: gradient-lit from the upper left, rimmed in `col`. */
-  const bBall = (cx, cy, r, col, lw = 1.6) => {
-    const grad = ctx.createRadialGradient(cx - r * 0.26, cy - r * 0.32, 0, cx, cy, r * 1.15);
-    grad.addColorStop(0, '#3a5d70'); grad.addColorStop(1, '#0d1a22');
-    ctx.fillStyle = grad; ctx.strokeStyle = col;
-    ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.fill();
-    ctx.lineWidth = lw; ctx.stroke();
-    ctx.fillStyle = MOUNT_BODY;
-  };
-  const bHot = (cx, cy, r, hot) => {
-    ctx.fillStyle = hot;
-    ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.fill();
-    ctx.fillStyle = MOUNT_BODY;
-  };
-
-  /** Draw one emplacement's mount at (x, y). Returns a foreground painter for
-   *  anything that must occlude the gun, or null. */
-  function drawBoardMount(x, y, m, col) {
-    ctx.strokeStyle = col; ctx.fillStyle = MOUNT_BODY; ctx.lineCap = 'round';
-    if (m === 'towed') {
-      /* Skeletal, but built: splayed legs on pads, a pedestal and a dome. Still
-         the airiest of the four — you can see through it, which is what says
-         "towed" against a casemate you cannot. */
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.moveTo(x - 31, y + 6); ctx.lineTo(x - 7, y - 3);
-      ctx.moveTo(x + 31, y + 6); ctx.lineTo(x + 7, y - 3);
-      ctx.stroke();
-      bEll(x - 31, y + 6, 6, 2.4, 1.4);
-      bEll(x + 31, y + 6, 6, 2.4, 1.4);
-      bPoly([[x - 11, y + 2], [x - 8.5, y - 4], [x + 8.5, y - 4], [x + 11, y + 2]], 1.8);
-      ctx.beginPath(); ctx.arc(x, y - 4, 8.5, Math.PI, 0); ctx.closePath();
-      ctx.fill(); ctx.lineWidth = 1.8; ctx.stroke();
-      return null;
-    }
-    if (m === 'deck') {
-      // a flat bolted slab with a drum step: industrial, low, wide
-      ctx.fillStyle = MOUNT_BACK;
-      bPoly([[x - 24, y + 6], [x - 17, y - 1], [x + 17, y - 1], [x + 24, y + 6]], 1.7);
-      ctx.fillStyle = MOUNT_BODY;
-      bEll(x, y - 4, 13, 4, 1.5);
-      return null;
-    }
-    if (m === 'bunker') {
-      // a sloped casemate: solid, planted, the only straight-sided block here
-      bPoly([[x - 18, y + 6], [x - 13, y - 10], [x + 13, y - 10], [x + 18, y + 6]], 1.9);
-      ctx.lineWidth = 1.2; ctx.globalAlpha = 0.6;
-      ctx.beginPath(); ctx.moveTo(x - 7, y - 3); ctx.lineTo(x + 1, y - 3); ctx.stroke();
-      ctx.globalAlpha = 1;
-      return null;
-    }
-    /* The ion's ball has no mount under it — only the near lip, painted after
-       the gun, so the ball sits behind a bank of earth rather than on the
-       ground. Same foreground pass the portrait uses. */
-    return () => {
-      ctx.strokeStyle = col; ctx.fillStyle = MOUNT_BODY;
-      ctx.beginPath();
-      ctx.moveTo(x - 25, y + 6);
-      ctx.bezierCurveTo(x - 18, y + 3, x - 12, y - 1, x - 5, y - 2);
-      ctx.lineTo(x + 5, y - 2);
-      ctx.bezierCurveTo(x + 12, y - 1, x + 18, y + 3, x + 25, y + 6);
-      ctx.closePath(); ctx.fill(); ctx.lineWidth = 1.6; ctx.stroke();
-    };
-  }
-
-  /** One barrel, in the gun's frame (origin at the pivot, +x along the aim).
-   *  `sub` is a flanking barrel: shorter and thinner, as its rounds are.
-   *  Lengths scale with the engine's `b.len`, so the picture cannot drift from
-   *  where the rounds actually leave. */
-  function drawBoardBarrel(type, sub, u, hot) {
-    const X = (v) => v * u;                 // along the barrel: engine-scaled
-    if (type === 'auto') {
-      if (sub) {
-        bRect(X(6), -2.2, X(18), 1.8, 1); bRect(X(6), 0.4, X(18), 1.8, 1);
-        bRect(X(16), -2.8, 2, 5.6, 1); bRect(0, -3, X(7), 6, 1.2);
-      } else {
-        bRect(X(6), -4.6, X(23), 2.4, 1.1); bRect(X(6), -1.2, X(24), 2.4, 1.1);
-        bRect(X(6), 2.2, X(23), 2.4, 1.1);
-        bRect(X(20), -5.4, 3, 10.8, 1.2); bRect(-5, -5.5, 12, 11, 1.4);
-      }
-    } else if (type === 'rail') {
-      if (sub) {
-        bRect(X(2), -2.6, X(30), 1.4, 1); bRect(X(2), 1.2, X(30), 1.4, 1);
-        bRect(X(12), -3.4, 1.6, 6.8, 1); bHot(X(27), 0, 1.2, hot);
-      } else {
-        bRect(-8, -4, 10, 8, 1.4);
-        bRect(X(2), -4, X(40), 1.8, 1.1); bRect(X(2), 2.2, X(40), 1.8, 1.1);
-        bRect(X(13), -5, 2, 10, 1.1); bRect(X(28), -5, 2, 10, 1.1);
-        bHot(X(36), 0, 1.6, hot);
-      }
-    } else if (type === 'mortar') {
-      if (sub) {
-        bPoly([[X(-2), -3], [X(15), -2.8], [X(15), 2.8], [X(-2), 3]], 1.2);
-        bRect(X(13), -3.6, 4, 7.2, 1.2);
-      } else {
-        bPoly([[X(-4), -5], [X(20), -4.6], [X(20), 4.6], [X(-4), 5]], 1.5);
-        bRect(X(18), -5.8, 5, 11.6, 1.4);
-      }
-    } else if (type === 'ion') {
-      // an insulator stack of alternating discs, ending in a small sphere
-      const n = sub ? 4 : 6, x0 = 9, step = sub ? 3 : 4;
-      bRect(X(6), sub ? -1.2 : -2, X(sub ? 16 : 24), sub ? 2.4 : 4, 1.1);
-      for (let i = 0; i < n; i++) {
-        const big = i % 2 === 0;
-        bEll(X(x0 + i * step), 0, sub ? 0.9 : 1.3, sub ? (big ? 3 : 2.4) : (big ? 5 : 3.8), 1);
-      }
-      const tx = X(sub ? 26 : 35), tr = sub ? 3.2 : 5;
-      bBall(tx, 0, tr, ctx.strokeStyle, 1.3);
-      bHot(tx, 0, sub ? 1 : 1.6, hot);
-    } else {
-      if (sub) {
-        bRect(X(4), -2.6, 4, 5.2, 1.1);
-        bPoly([[X(6), -2], [X(29), -1.4], [X(29), 1.4], [X(6), 2]], 1.2);
-        bRect(X(26), -2.2, 4, 4.4, 1.1);
-      } else {
-        bRect(-6, -4.8, 14, 9.6, 1.4);
-        bPoly([[X(4), -3.2], [X(33), -2.2], [X(33), 2.2], [X(4), 3.2]], 1.4);
-        bRect(X(29), -3.4, 7, 6.8, 1.4);
-      }
-    }
-  }
-
-  // draw each gun in the battery, each angled toward the shared aim point
-  const b = world.battery;
-  const tp = E.aimPoint(world);
-  const u = b.len / 34;                     // the designs were drawn at b.len = 34
-  for (const g of b.guns) {
-    const gang = Math.atan2(tp.y - b.y, tp.x - g.x);
-    const G = E.GUN_TYPES[g.type];
-    const rim = g.locked > 0 ? '#e0503c' : G.col;
-    const m = BOARD_MOUNT[g.type] || 'towed';
-    /* Mount first, then the gun, then anything that occludes it. */
-    const foreground = drawBoardMount(g.x, b.y, m, rim);
-    const py = b.y + mountPivot(m);
-    /* The barrel, tinted by gun type; grayed while locked, reddening with heat. */
-    const barCol = g.locked > 0 ? '#4a5765' : g.heat > 0.6 ? '#e0774d' : G.col;
-    const hot = g.locked > 0 ? '#6b7885' : (GUN_HOT[g.type] || '#f7e3a1');
-    ctx.save(); ctx.translate(g.x, py); ctx.rotate(gang);
-    ctx.strokeStyle = barCol; ctx.fillStyle = MOUNT_BODY; ctx.lineCap = 'butt';
-
-    /* Extra barrels: smaller, flanking, and *parallel*, at the engine's own
-       offsets — the geometry the rounds use — joined to the pivot by a short
-       crossbar so they are part of the gun rather than floating beside it. */
-    const offs = E.BARREL_OFFSETS[E.barrelsOf(g)] || [];
-    if (offs.length) {
-      const lo = Math.min(0, ...offs), hi = Math.max(0, ...offs);
-      bRect(-1, lo, 2, hi - lo, 1);
-      for (const off of offs) {
-        ctx.save(); ctx.translate(0, off);
-        drawBoardBarrel(g.type, true, u, hot);
-        ctx.restore();
-      }
-    }
-    drawBoardBarrel(g.type, false, u, hot);
-    ctx.restore();
-
-    // the pivot: a sphere, as every defender is — for the ion, the whole mount
-    if (m === 'mound') {
-      bBall(g.x, py, 9, barCol);
-      bHot(g.x - 1, py + 1, 2.4, hot);
-    } else {
-      bBall(g.x, py, m === 'bunker' ? 3.6 : m === 'deck' ? 3.4 : 4, barCol);
-      bHot(g.x, py, 1.2, hot);
-    }
-
-    // the ion's near lip, which occludes the gun rather than sitting behind it
-    if (foreground) foreground();
-
-    /* Per-mount heat gauge. Each gun has its own heat and its own Chamber tier
-       now, so "which of my guns is about to lock" is a real question and the
-       old 30x2.5px pip was too small to answer it. Tracked, so an empty gauge
-       still shows where the full one will be. */
-    const gw = MOUNT_R * 2 + 8, gx = g.x - gw / 2, gy = b.y + 22;
-    ctx.fillStyle = '#0d1c22'; ctx.fillRect(gx, gy, gw, 5);
-    ctx.strokeStyle = 'rgba(230,233,226,.14)'; ctx.lineWidth = 1;
-    ctx.strokeRect(gx + .5, gy + .5, gw - 1, 4);
-    if (g.locked > 0) {
-      // locked reads as a full red bar draining back, not as heat
-      ctx.fillStyle = '#e0503c';
-      ctx.fillRect(gx + 1, gy + 1, (gw - 2) * (g.locked / (E.LOCK_TIME * E.stats(world, g).lock)), 3);
-    } else if (g.heat > 0.02) {
-      ctx.fillStyle = g.heat > 0.85 ? '#e0503c' : g.heat > 0.6 ? '#e0774d' : '#3fae8f';
-      ctx.fillRect(gx + 1, gy + 1, (gw - 2) * g.heat, 3);
-    }
-  }
-
-  /* Aim guide, from the battery centre through the aim point.
-
-     Brightened from .13 to .30 and given a longer dash. It was drawn faint on
-     the theory that a bold line across the board competes with the craft — but
-     this is the one piece of UI that answers "where will the round go", it is
-     read at a glance in the middle of a fight, and on a phone in daylight .13
-     over a dark board is very close to invisible.
-
-     Note `fadeFrame`: static content accumulates to roughly 1/fade times the
-     alpha written, and this line is static whenever the player is not turning,
-     so the value here is deliberately well below what it looks like in motion. */
-  const cx = W / 2;
-  ctx.strokeStyle = 'rgba(230,233,226,.30)'; ctx.setLineDash([5, 8]); ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  let gx = cx, gy = b.y, gdx = Math.cos(b.ang), gdy = Math.sin(b.ang);
-  ctx.moveTo(gx, gy);
-  for (let seg = 0; seg < 2; seg++) {
-    const tx = gdx > 0 ? (W - 6 - gx) / gdx : gdx < 0 ? (6 - gx) / gdx : Infinity;
-    const ty = gdy < 0 ? (0 - gy) / gdy : Infinity;
-    const t = Math.min(tx, ty, 900);
-    gx += gdx * t; gy += gdy * t;
-    ctx.lineTo(gx, gy);
-    if (t !== tx || gy <= 0) break;
-    gdx = -gdx;
-  }
-  ctx.stroke(); ctx.setLineDash([]);
-
+  const b = world.battery, tp = E.aimPoint(world);
   // convergence marker at the aim point when more than one gun is mounted
   if (b.guns.length > 1) {
     // the focal point is what convergence now buys, so it is worth seeing
@@ -3172,19 +2256,6 @@ function draw() {
     });
   }
 
-  // muzzle flash on every gun on tap, so a press always reads as registered
-  if (tapPulse > 0) {
-    const tp2 = E.aimPoint(world);
-    for (const g of world.battery.guns) {
-      const gang = Math.atan2(tp2.y - world.battery.y, tp2.x - g.x);
-      ctx.save(); ctx.translate(g.x, world.battery.y); ctx.rotate(gang);
-      ctx.globalAlpha = tapPulse * .8;
-      ctx.fillStyle = E.GUN_TYPES[g.type].col;
-      ctx.beginPath(); ctx.arc(world.battery.len + 3, 0, 4 + tapPulse * 5, 0, TAU); ctx.fill();
-      ctx.restore(); ctx.globalAlpha = 1;
-    }
-  }
-
   /* Floaters are the damage numbers. They still *exist* on the world when the
      preference is off — the engine owns them and nothing about the simulation
      changes — they just aren't drawn. Keeping the engine unaware is the point:
@@ -3216,12 +2287,8 @@ function sync() {
   // closes the tab mid-run has still reached it.
   recordProgress(GAME_ID, world.wave);
   const b = world.battery, T = E.OD_TIERS[b.od];
-  const hottest = b.guns.reduce((m, g) => Math.max(m, g.heat), 0);
-  const anyLocked = b.guns.some(g => g.locked > 0);
-  $('heatFill').style.width = (hottest * 100) + '%';
-  $('heatFill').style.background = anyLocked ? '#e0503c' : T.col;
-  $('odLabel').textContent = anyLocked ? 'LOCKED' : (b.od ? `${T.name} ×${b.streak}` : '—');
-  $('odLabel').style.color = anyLocked ? '#e0503c' : T.col;
+  $('streak').textContent = b.od ? `${T.name} ×${b.streak}` : '';
+  $('streak').style.color = T.col;
   const fx = [];
   for (const k of Object.keys(world.effects)) {
     const P = E.POWERUPS[k];

@@ -910,3 +910,43 @@ test('a first-time player still goes straight to the guns', async () => {
   assert.equal(g.world.wave, 1);
   assert.ok(g.world.running);
 });
+
+/* ---------- the art ---------- */
+
+test('craft are drawn in the colours the scout report and debris use', async () => {
+  const [Art, E] = [await import('./art.js'), await import('./engine.js')];
+  for (const k of Object.keys(E.KIND)) assert.equal(Art.craftColour(k), E.KIND[k].col, k);
+});
+
+test('every hour of the siege draws, and the sky turns every ten waves', async () => {
+  const Art = await import('./art.js');
+  assert.deepEqual([1, 9, 10, 19, 20, 29, 30].map(Art.hourFor), [0, 0, 1, 1, 2, 2, 0]);
+  const g = await bootAndStart(SHELL);
+  let t = 1000;
+  for (const wave of [5, 15, 25]) { g.world.wave = wave; for (let i = 0; i < 3; i++) g.frame(t += 17); }
+  assert.deepEqual(g.errors, []);
+});
+
+test('an extra barrel is drawn where its rounds leave, whichever way the gun leans', async () => {
+  const [Art, E] = [await import('./art.js'), await import('./engine.js')];
+  const { createCanvas } = await import('canvas');
+  const r = 15;
+  for (const type of E.GUN_KEYS) for (const n of [2, 3]) for (const a of [-1.1, -2.0]) {
+    let mine;
+    const g = createCanvas(4, 4).getContext('2d'), up = Math.cos(a) < 0 ? -1 : 1;
+    Art.drawGun(g, type, r, a, E.BARREL_OFFSETS[n], { put: (name) => { if (name.startsWith('arm:')) mine = name.slice(4).split(',').map(Number); } });
+    // the arm is flipped to keep its light on top, so the offsets must flip back
+    assert.deepEqual(mine.map(o => o * up), E.BARREL_OFFSETS[n], `${type} x${n}`);
+  }
+});
+
+test('a gun kicks when it fires, heat sits under it, and the corner shows only the streak', async () => {
+  const g = await bootAndStart(SHELL);
+  const doc = g.window.document;
+  assert.equal(doc.getElementById('heat'), null);
+  g.world.battery.od = 2; g.world.battery.streak = 14;
+  g.world.battery.guns[0].cool = .3; g.world.battery.guns[0].locked = .5;
+  let t = 1000; for (let i = 0; i < 3; i++) g.frame(t += 17);
+  assert.match(doc.getElementById('streak').textContent, /×14/);
+  assert.deepEqual(g.errors, []);
+});

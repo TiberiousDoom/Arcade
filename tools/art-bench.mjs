@@ -4,6 +4,7 @@
      node tools/art-bench.mjs shield-wall
      node tools/art-bench.mjs bulkhead
      node tools/art-bench.mjs choke-point
+     node tools/art-bench.mjs flak-battery
 
    A review page for a game's art in a real browser on a real GPU — the only
    place it can be judged. The render harness draws through node-canvas, which
@@ -46,11 +47,13 @@ function scoped(src) {
 const shell = read(`games/${game}/${game}.html`);
 const start = shell.indexOf('/* ---------- art (lifted verbatim');
 const end = shell.indexOf('/* ---------- end art ---------- */');
-if (start < 0 || end < 0) throw new Error(`could not find the art markers in games/${game}/${game}.html`);
+const hasArt = existsSync(join(root, `games/${game}/art.js`));
+if ((start < 0 || end < 0) && !hasArt) throw new Error(`could not find the art markers in games/${game}/${game}.html`);
 
 const glow = scoped(read('shared/glow.js'));
 const fx = scoped(read('shared/fx.js'));
 const backdrop = scoped(read('shared/backdrop.js'));
+const machines = scoped(read('shared/machines.js'));
 const engine = scoped(read(`games/${game}/engine.js`));
 const build = /BUILD = '([^']+)'/.exec(read('shared/version.js'))[1];
 
@@ -60,13 +63,14 @@ const libs = [
   `const { ${fx.names.join(', ')} } = ${fx.code};`,
   `const { ${backdrop.names.join(', ')} } = ${backdrop.code};`,
   `const E = ${engine.code};`,
-  // a game whose drawings live in their own module (Choke Point)
-  ...(existsSync(join(root, `games/${game}/art.js`)) ? [`const Art = ${scoped(read(`games/${game}/art.js`)).code};`] : []),
+  // a game whose drawings live in their own module (Choke Point, Flak Battery),
+  // with the machine parts it is built from in scope around it
+  ...(hasArt ? [`const Art = (() => { const { ${machines.names.join(', ')} } = ${machines.code};\nreturn ${scoped(read(`games/${game}/art.js`)).code}; })();`] : []),
 ].join('\n\n');
 
 const page = read(`tools/${game}-bench.template.html`)
   .replace('/*__LIBS__*/', () => libs)
-  .replace('/*__ART__*/', () => shell.slice(start, end))
+  .replace('/*__ART__*/', () => start < 0 ? '' : shell.slice(start, end))
   .replace(/__BUILD__/g, build);
 
 mkdirSync(join(root, 'docs/art'), { recursive: true });
