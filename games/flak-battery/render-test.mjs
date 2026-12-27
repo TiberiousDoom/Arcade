@@ -15,7 +15,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { bootAndStart } from '../../tools/render-harness.mjs';
+import { bootAndStart, bootGame, wait } from '../../tools/render-harness.mjs';
 import { JSDOM } from 'jsdom';
 import { inlineGame } from '../../tools/inline.mjs';
 
@@ -505,7 +505,7 @@ test('the research screen is a ladder: what is open, then what opens when', asyn
   world.research.best = E.RESEARCH_WAVE;
   showLadder();
   const text = doc.getElementById('battery').textContent;
-  assert.match(text, /Cannon/, 'the gun you already own is the first rung');
+  assert.match(text, /Field stores/, 'the early extra is the first rung');
   assert.ok(doc.querySelectorAll('#battery .buy:not(:disabled)').length > 0,
     'and something is finally buyable');
   for (const [key, wave] of Object.entries(E.RESEARCH_UNLOCK)) {
@@ -837,4 +837,76 @@ test('the briefing lists every gun and every power-up, from engine data', async 
   const lede = doc.getElementById('dropLede').textContent;
   assert.ok(lede.includes(`${Math.round(E.DROP_CHANCE * 100)}%`), 'the drop rate is the real one');
   assert.ok(lede.includes(String(E.PICKUP_HITS)), 'and so is the number of rounds to prise one open');
+});
+
+/* ---------- set pieces, the scout report and deploying forward ---------- */
+
+const press = (g, el) => el.dispatchEvent(new g.window.MouseEvent('click', { bubbles: true }));
+
+test('the shop reports the next wave above the guns', async () => {
+  const g = await bootAndStart(SHELL);
+  const doc = g.window.document;
+  g.world.wave = 29; g.world.shopOpen = true;
+  g.frame(1000);
+  const card = doc.querySelector('#branches .scout');
+  assert.ok(card, 'there is a report');
+  assert.equal(doc.getElementById('branches').firstElementChild, card, 'and it comes first');
+  assert.match(card.textContent, /Wave 30/);
+  assert.match(card.textContent, /Twin command ships/);
+  assert.match(card.textContent, /2 Command ships/);
+  assert.match(card.textContent, new RegExp(`${g.E.swarmCount(30)} escort`));
+  assert.deepEqual(g.errors, []);
+});
+
+test('every set piece and line-up draws, announcement and all', async () => {
+  const g = await bootAndStart(SHELL);
+  const doc = g.window.document;
+  let t = 1000;
+  for (const wave of [10, 20, 30, 40, 29, 31, 32, 33, 34]) {
+    g.world.over = false; g.world.wave = wave - 1; g.world.shopOpen = true;
+    g.frame(t += 16);
+    press(g, doc.getElementById('shopGo'));
+    assert.equal(g.world.wave, wave);
+    for (const ch of g.world.chains) ch.s += 2200;
+    g.world.chains[0].segs[3].flash = 0.1;      // a craft just hit, drawn over the dark
+    for (let i = 0; i < 4; i++) g.frame(t += 16);
+    assert.deepEqual(g.errors, [], `wave ${wave} threw`);
+  }
+});
+
+test('a veteran picks where to start, builds first, then meets that set piece', async () => {
+  const g = await bootGame(SHELL, { storage: {
+    'arcade:flak-battery:research': JSON.stringify({ points: 20, best: 23 }) } });
+  await wait(300);
+  const doc = g.window.document, { world, E } = g;
+  press(g, doc.getElementById('go'));
+  const picks = [...doc.querySelectorAll('.starts .chip')];
+  assert.deepEqual(picks.map(b => b.textContent), ['1', '10', '20']);
+  assert.equal(doc.querySelectorAll('#shopTabs .tab').length, 0, 'no guns to pick before a run');
+  assert.equal(doc.getElementById('shopResearch').style.display, 'none');
+
+  // stores bought on this screen are in hand on the run it starts
+  const stores = [...doc.querySelectorAll('#battery .branch')].find(b => /Field stores/.test(b.textContent));
+  press(g, stores.querySelector('.buy'));
+  press(g, [...doc.querySelectorAll('.starts .chip')][1]);
+  press(g, doc.getElementById('shopGo'));
+  assert.equal(world.startWave, 10);
+  assert.equal(world.scrap, E.startScrap(world, 10));
+  assert.ok(world.scrap > E.STORES_SCRAP);
+  assert.ok(doc.getElementById('shop').classList.contains('on'), 'the shop is open to build in');
+  assert.match(doc.querySelector('.scout').textContent, /Armoured wedge/);
+  assert.ok(g.window.localStorage.getItem('arcade:run:flak-battery'), 'and the run is saved from here');
+
+  press(g, doc.getElementById('shopGo'));
+  g.frame(1000); g.frame(1016);
+  assert.equal(world.wave, 10);
+  assert.ok(world.running);
+  assert.deepEqual(g.errors, []);
+});
+
+test('a first-time player still goes straight to the guns', async () => {
+  const g = await bootAndStart(SHELL);
+  assert.equal(g.window.document.getElementById('shop').classList.contains('on'), false);
+  assert.equal(g.world.wave, 1);
+  assert.ok(g.world.running);
 });

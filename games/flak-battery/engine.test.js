@@ -264,13 +264,178 @@ test('the hp curve keeps climbing past wave 7, where the chain length caps', () 
 test('a wave is one column, however deep the run goes', () => {
   // Splitting a wave across columns was tried and rejected — see the note by
   // hpScale. Splitters still make extra chains mid-wave; the spawn does not.
-  for (const wave of [1, 7, 12, 20]) {
+  // Twin command ships are the one set piece that breaks this, on purpose.
+  for (const wave of [1, 7, 12, 28, 29, 33, 41]) {
     const w = E.createWorld();
     w.wave = wave;
     E.spawnWave(w);
     assert.equal(w.chains.length, 1, `wave ${wave} spawned ${w.chains.length} chains`);
     assert.equal(w.chains[0].segs.length, E.waveCount(wave), 'and it holds the whole wave');
   }
+});
+
+/* ---------- set pieces and line-ups ---------- */
+
+const bodyHealth = (w) => w.chains.reduce((a, ch) =>
+  a + ch.segs.reduce((b, s) => b + (s.kind === 'head' ? 0 : s.maxhp), 0), 0);
+const spawned = (wave) => { const w = E.createWorld(); w.wave = wave; E.spawnWave(w); return w; };
+const ordinary = (wave) => ({ chains: [E.makeChain(E.waveCount(wave), 1, 0, E.SEGMENT_SPACING, wave)] });
+
+test('every tenth wave is a set piece, four in turn, and nothing else is', () => {
+  const seen = [];
+  for (let wave = 1; wave <= 80; wave++) {
+    const set = E.SET_PIECES.includes(E.waveTheme(wave));
+    assert.equal(set, wave % 10 === 0, `wave ${wave}`);
+    if (set) seen.push(E.waveTheme(wave).id);
+  }
+  assert.deepEqual(seen.slice(0, 4), ['wedge', 'raid', 'twin', 'blackout']);
+  assert.deepEqual(seen.slice(4), seen.slice(0, 4), 'then round again');
+  assert.equal(E.nextSetPiece(7), 10);
+  assert.equal(E.nextSetPiece(10), 20, 'strictly after');
+});
+
+test('waves before the varied stretch are the column they always were', () => {
+  for (let wave = 1; wave < E.VARIED_FROM; wave++) {
+    if (E.isSetPiece(wave)) continue;
+    assert.deepEqual(spawned(wave).chains[0].segs.map(s => [s.kind, s.maxhp]),
+      ordinary(wave).chains[0].segs.map(s => [s.kind, s.maxhp]), `wave ${wave}`);
+  }
+});
+
+test('deep waves are never the same column twice running', () => {
+  // the hole this fixes: from wave 28 every column was the same 78 craft
+  const seen = new Set();
+  for (let wave = E.VARIED_FROM; wave < 70; wave++) {
+    assert.notEqual(E.waveTheme(wave).id, E.waveTheme(wave + 1).id, `waves ${wave} and ${wave + 1}`);
+    seen.add(E.waveTheme(wave).id);
+  }
+  for (const l of E.LINEUPS) assert.ok(seen.has(l.id), `${l.id} turns up`);
+});
+
+test('a line-up changes who carries the health, not how much there is', () => {
+  for (let wave = E.VARIED_FROM; wave < 60; wave++) {
+    if (E.isSetPiece(wave)) continue;
+    const ratio = bodyHealth(spawned(wave)) / bodyHealth(ordinary(wave));
+    assert.ok(Math.abs(ratio - 1) < 0.03, `wave ${wave} ${E.waveTheme(wave).id}: x${ratio.toFixed(2)}`);
+  }
+});
+
+test('no set piece carries more body health than the wave it replaces', () => {
+  for (let wave = 10; wave <= 80; wave += 10) {
+    const ratio = bodyHealth(spawned(wave)) / bodyHealth(ordinary(wave));
+    assert.ok(ratio <= 1 && ratio > 0.3, `wave ${wave}: x${ratio.toFixed(2)}`);
+  }
+});
+
+test('the raid is short, quick and unescorted', () => {
+  const w = spawned(60);
+  assert.equal(E.waveTheme(60).id, 'raid');
+  assert.ok(w.chains[0].segs.length < E.waveCount(60) * 0.6);
+  assert.ok(w.chains[0].speed > E.waveSpeed(60, w.pathLen) * 1.2);
+  assert.equal(w.swarm.length, 0);
+  assert.ok(E.swarmCount(60) > 0, 'where an ordinary wave would have one');
+});
+
+test('twin command ships ride as one column, and each takes only its half', () => {
+  const w = spawned(30);
+  assert.equal(w.chains.length, 2);
+  const [a, b] = w.chains;
+  assert.equal(a.segs[0].kind, 'head'); assert.equal(b.segs[0].kind, 'head');
+  assert.equal(a.s - b.s, a.segs.length * a.spacing, 'the second follows the first with no gap');
+  assert.equal(a.segs.length + b.segs.length, E.waveCount(30));
+  a.s = b.s + a.segs.length * a.spacing;
+  a.segs[0].hp = 0.001;
+  E.damageSeg(w, 0, 0, 50);
+  assert.equal(w.chains.length, 1, 'the front half went with its ship');
+  assert.equal(w.chains[0], b);
+});
+
+test('the second command ship keeps its place while it waits off the board', () => {
+  /* Recoil is stopped at the top of the board, and that stop used to be a clamp:
+     anything further back was pulled forward to the edge, onto the craft ahead. */
+  const w = spawned(30);
+  const gap = w.chains[0].s - w.chains[1].s;
+  E.stepChains(w, 1 / 60);
+  assert.ok(Math.abs(w.chains[0].s - w.chains[1].s - gap) < 1e-6);
+  w.chains[1].recoil = 50;
+  const was = w.chains[1].s;
+  E.stepChains(w, 1 / 60);
+  assert.ok(w.chains[1].s <= was, 'recoil never pushes it forward');
+});
+
+test('the scout report describes the column that actually arrives', () => {
+  for (const wave of [2, 10, 20, 30, 31, 33, 40, 57]) {
+    const s = E.scoutWave(wave), w = spawned(wave);
+    const craft = {};
+    for (const ch of w.chains) for (const x of ch.segs) craft[x.kind] = (craft[x.kind] || 0) + 1;
+    assert.deepEqual(s.craft, craft, `wave ${wave}`);
+    assert.equal(s.escort, w.swarm.length);
+    assert.equal(s.total, Object.values(craft).reduce((a, b) => a + b, 0));
+  }
+  for (const k of Object.keys(E.KIND)) assert.ok(E.KIND[k].name, `${k} has a name to be reported by`);
+});
+
+test('clearing a set piece pays its bonus once', () => {
+  const w = spawned(10);
+  w.running = true; w.chains = [];
+  for (let i = 0; i < 200; i++) E.step(w, 1 / 60);
+  assert.equal(w.scrap, E.setPieceBonus(10));
+  assert.ok(w.shopOpen);
+  assert.equal(E.setPieceBonus(11), 0);
+});
+
+test('waves 3 to 7 are eased, and the climb never dips', () => {
+  for (const wave of [3, 4, 5, 6, 7]) assert.ok(E.HP_EASE[wave] < 1);
+  assert.equal(E.HP_EASE[8], undefined, 'nothing later moves');
+  for (let wave = 1; wave < 12; wave++) assert.ok(E.hpScale(wave + 1) > E.hpScale(wave), `wave ${wave + 1}`);
+});
+
+/* ---------- deploying forward ---------- */
+
+test('a run can start at any set piece already beaten, and nowhere else', () => {
+  const w = E.createWorld();
+  assert.deepEqual(E.deployWaves(w), [1]);
+  w.research.best = 10;
+  assert.deepEqual(E.deployWaves(w), [1], 'reaching it is not beating it');
+  w.research.best = 31;
+  assert.deepEqual(E.deployWaves(w), [1, 10, 20, 30]);
+  E.resetRun(w, 40);
+  assert.equal(w.startWave, 1, 'an unearned start is refused');
+  assert.equal(w.scrap, 0);
+});
+
+test('deploying opens the shop with the scrap those waves pay, then the set piece', () => {
+  const w = E.createWorld();
+  w.research.best = 25;
+  E.resetRun(w, 20);
+  let sum = 0;
+  for (let n = 1; n < 20; n++) sum += E.waveScrap(n);
+  assert.equal(w.scrap, sum);
+  assert.ok(w.shopOpen && w.chains.length === 0 && w.score === 0);
+  E.nextWave(w);
+  assert.equal(w.wave, 20);
+  assert.equal(E.waveTheme(w.wave).id, 'raid');
+});
+
+test('research is paid only for the waves actually played', () => {
+  const at = (startWave, wave) => E.researchEarned({ startWave, wave });
+  assert.equal(at(30, 30), 0, 'losing at once earns nothing');
+  assert.ok(at(30, 35) > 0);
+  assert.ok(Math.abs(at(1, 30) + at(30, 40) - at(1, 40)) <= 1, 'no more than playing straight through');
+  assert.equal(at(1, 20), E.researchEarned({ wave: 20 }), 'and an ordinary run is unchanged');
+});
+
+test('where a run started survives a save', () => {
+  const w = E.createWorld();
+  w.research.best = 25;
+  E.resetRun(w, 20);
+  const back = E.createWorld();
+  assert.ok(E.hydrate(back, JSON.parse(JSON.stringify(E.snapshot(w)))));
+  assert.equal(back.startWave, 20);
+  assert.ok(back.shopOpen);
+  const old = E.snapshot(w); delete old.startWave;
+  E.hydrate(back, old);
+  assert.equal(back.startWave, 1, 'a save from before this reads as a run from the start');
 });
 
 test('waves get longer as well as tougher', () => {
@@ -1611,10 +1776,23 @@ test('nothing is researchable before the first rung', () => {
   assert.equal(w.research.points, 1e6, 'and none of it charged for the refusal');
 });
 
-test('the first rung is the gun you already have, at wave 10', () => {
-  assert.equal(E.RESEARCH_WAVE, 10);
-  assert.equal(E.RESEARCH_UNLOCK.standard, E.RESEARCH_WAVE,
-    'the standard cannon is what research opens with');
+test('field stores open at wave 5, are affordable by then, and start a run with scrap', () => {
+  assert.equal(E.RESEARCH_WAVE, 5);
+  assert.equal(E.RESEARCH_UNLOCK.stores, 5);
+  assert.ok(E.researchEarned({ wave: 5 }) >= E.STORES_RP[0], 'one run to wave 5 buys the first level');
+  const w = E.createWorld();
+  w.research.best = 5; w.research.points = 100;
+  assert.equal(E.researchMark(w, 'standard'), false, 'and nothing above it is open');
+  for (let i = 0; i < E.STORES_RP.length; i++) assert.ok(E.researchStores(w));
+  assert.equal(E.researchStores(w), false, 'it has a last level');
+  assert.equal(w.research.points, 100 - E.STORES_RP.reduce((a, b) => a + b));
+  E.resetRun(w);
+  assert.equal(w.scrap, E.STORES_RP.length * E.STORES_SCRAP);
+  assert.equal(E.sanitizeResearch({ stores: 99 }).stores, E.STORES_RP.length);
+});
+
+test('the first gun rung is the one you already have, at wave 10', () => {
+  assert.equal(E.RESEARCH_UNLOCK.standard, 10);
   const w = E.createWorld();
   w.research.best = 10;
   w.research.points = 1e6;
@@ -1624,10 +1802,12 @@ test('the first rung is the gun you already have, at wave 10', () => {
 });
 
 test('a category opens every ten waves, and none share a rung', () => {
-  const waves = Object.values(E.RESEARCH_UNLOCK).sort((a, b) => a - b);
+  const { stores, ...ladder } = E.RESEARCH_UNLOCK;    // the early extra, below the ladder
+  const waves = Object.values(ladder).sort((a, b) => a - b);
+  assert.ok(stores < waves[0]);
   assert.equal(new Set(waves).size, waves.length, 'one category per rung');
   waves.forEach((wv, i) => {
-    assert.equal(wv, E.RESEARCH_WAVE + i * 10, `rung ${i} is ten waves past the one before`);
+    assert.equal(wv, 10 + i * 10, `rung ${i} is ten waves past the one before`);
   });
 });
 
@@ -1636,6 +1816,7 @@ test('each category is refused until its own wave, then goes through', () => {
     const buy = (w) => key === 'depth' ? E.researchDepth(w, 'calibre')
       : key === 'converge' ? E.researchConverge(w)
       : key === 'standard' ? E.researchMark(w, 'standard')
+      : key === 'stores' ? E.researchStores(w)
       : E.researchGun(w, key);
 
     const early = E.createWorld();
@@ -1661,7 +1842,7 @@ test('the gate is the best wave ever reached, not the run in progress', () => {
 
 test('the shop can say what the next rung is, and stops once there are none', () => {
   const fresh = E.createWorld();
-  assert.deepEqual(E.nextResearchUnlock(fresh), { key: 'standard', wave: E.RESEARCH_WAVE });
+  assert.deepEqual(E.nextResearchUnlock(fresh), { key: 'stores', wave: E.RESEARCH_WAVE });
 
   const mid = E.createWorld();
   mid.research.best = E.RESEARCH_UNLOCK.converge;

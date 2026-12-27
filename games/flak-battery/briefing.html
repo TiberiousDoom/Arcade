@@ -82,6 +82,12 @@
   </section>
 
   <section>
+    <h2>Special waves</h2>
+    <p class="lede" id="setLede"></p>
+    <div class="cards" id="sets"></div>
+  </section>
+
+  <section>
     <h2>Power-ups</h2>
     <p class="lede" id="dropLede"></p>
     <div class="cards" id="powerups"></div>
@@ -104,6 +110,16 @@ function row(label, value, dir = 0, base = 1) {
     : (value > base) === (dir > 0) ? ' class="good"' : ' class="bad"';
   return `<dt>${label}</dt><dd${cls}>${typeof value === 'number' ? value : value}</dd>`;
 }
+
+/* ---------- special waves ---------- */
+
+$('setLede').textContent = `One comes every ${E.SET_PIECE_EVERY} waves, in this order, then round again. ` +
+  `From wave ${E.VARIED_FROM} the waves between them change too. The shop says what is next.`;
+$('sets').innerHTML = E.SET_PIECES.map((p, i) => {
+  const wave = (i + 1) * E.SET_PIECE_EVERY;
+  return `<div class="card"><h3>${p.name}</h3><p class="why">${p.brief} ${p.counter}</p><dl class="stats">` +
+    row('First at wave', wave) + row('Craft', E.scoutWave(wave).total) + row('Bonus scrap', E.setPieceBonus(wave)) + `</dl></div>`;
+}).join('');
 
 /* ---------- guns ---------- */
 
