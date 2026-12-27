@@ -2683,6 +2683,10 @@ export function breach(w) {
 }
 
 export function step(w, dt, firing = false) {
+  /* Nothing happens behind the shop. A run resumed there arrives marked
+     running, and stepping it would clear the empty wave again and pay its
+     bonus on every reload. */
+  if (w.shopOpen) { w.running = false; return; }
   /* The refractory timer runs on wall time, frozen frames included — otherwise
      a freeze would hold its own cooldown open and the next kill would always
      be granted, which is the behaviour this exists to stop. */

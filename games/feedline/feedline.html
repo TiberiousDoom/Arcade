@@ -214,7 +214,7 @@ let inputMode = readInputMode();
 // side gutters (wherever the board cannot fill the width) still steers.
 const surface = $('stage');
 surface.addEventListener('pointerdown', e => {
-  if (e.target.closest('button')) return;      // let ? and Begin work
+  if (e.target.closest('button, #menuPanel')) return;   // buttons and the menu work normally
   e.preventDefault();
   try { surface.setPointerCapture(e.pointerId); } catch {}
   swipe = { x: e.clientX, y: e.clientY };

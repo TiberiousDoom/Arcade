@@ -119,3 +119,40 @@ test('backing out of the resume banner does not destroy the saved run', async ()
   assert.deepEqual(third.errors, [], 'the third visit threw');
   assert.ok(third.world.level >= 1, 'and the level came back with it');
 });
+
+const savedRun = async (over) => {
+  const g = await bootAndStart(SHELL);
+  Object.assign(g.world, over);
+  background(g);
+  return g.window.localStorage.getItem(KEY);
+};
+
+test('picking a level withdraws the resume offer, so "Play again" starts fresh', async () => {
+  const stored = await savedRun({ level: 7, score: 9999 });
+  const g = bootGame(SHELL, { storage: { [KEY]: stored } });
+  await wait(300);
+  const doc = g.window.document;
+  doc.getElementById('menuBtn').click();
+  doc.getElementById('menuLevels').click();
+  doc.querySelector('.levelTile').click();
+  assert.ok(!doc.getElementById('menuPanel').classList.contains('on'), 'the menu closed');
+  assert.ok(![...doc.querySelectorAll('#banner button')].some(b => b.textContent === 'New run'));
+  g.world.over = true;
+  doc.getElementById('go').click();
+  assert.equal(g.world.level, 1);
+  assert.equal(g.world.score, 0);
+  assert.deepEqual(g.errors, []);
+});
+
+test('a run saved between levels resumes into the shop', async () => {
+  const stored = await savedRun({ level: 3, levelClear: true, running: false });
+  const g = bootGame(SHELL, { storage: { [KEY]: stored } });
+  await wait(300);
+  const doc = g.window.document;
+  doc.getElementById('go').click();
+  assert.ok(doc.getElementById('shop').classList.contains('on'), 'the shop is up');
+  assert.equal(g.world.level, 3, 'the level has not advanced yet');
+  doc.getElementById('shopGo').click();
+  assert.equal(g.world.level, 4);
+  assert.deepEqual(g.errors, []);
+});

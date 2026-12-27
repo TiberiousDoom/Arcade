@@ -141,7 +141,9 @@ function deflect(x) {
 }
 const surface = $('stage');
 surface.addEventListener('pointerdown', e => {
-  if (e.target.closest('button')) return;   // the menu and banner buttons work normally
+  // buttons and the menu panel work normally: preventing the press there kills
+  // its checkboxes and dropdown with a mouse
+  if (e.target.closest('button, #menuPanel')) return;
   e.preventDefault();
   if (pause.paused) return;
   const p = boardPoint(e);

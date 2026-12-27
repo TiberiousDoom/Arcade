@@ -1,6 +1,6 @@
 # STATUS
 
-Last updated: 2026-10-16 (v57 — Shield Wall gets a corner stick and fire button, and its review fixes; next is Bulkhead, the last classic, see [docs/pre-release-plan.md](docs/pre-release-plan.md))
+Last updated: 2026-12-27 (v58 — bug fixes from a code review: saved runs, menu taps; next is still Bulkhead, the last classic, see [docs/pre-release-plan.md](docs/pre-release-plan.md))
 
 ## Read this first
 
@@ -23,6 +23,18 @@ Serve the repo first — the shells use ES modules, so `file://` won't work:
 - **Choke Point** ([games/choke-point/choke-point.html](games/choke-point/choke-point.html)) — playable and complete, and **winnable**: grid tower-defense, four tower classes (node/breaker/coil, plus Sever earned on Medium) that level themselves from combat XP, a persistent per-class armory of six tracks, five circuits and three difficulties all earned by winning, components economy, core integrity, per-tower targeting priority, lossless rotation. Tap or drag to build; tap or drag a built tower to move it.  Verified in a browser (build/economy, wave spawn+clear, kills, leaks→game over, score persistence, transpose rotation + pause, upgrade popup, audio mute), and played on a phone each round — touch build/move and the portrait transpose are the primary path.
 
 **All tests pass** — run them with `node --test games/*/engine.test.js shared/*.test.js` (logic) and `node --test games/*/render-test.mjs games/*/resume-test.mjs` (shells, after `npm install --no-save jsdom canvas`). The counts move every build, so they are in each build's notes rather than here.
+
+## v58 — a code review's fixes (2026-12-27)
+
+Not a full audit: drawing code and much of Flak Battery were skipped.
+
+- **A finished run could come back.** In Choke Point and Hull Breach, starting from the circuit picker or level select left the resume offer armed, so a later "Play again" restored the old save.
+- **Choke Point saves now keep** each enemy's wave and a Tank's deploy timer. A resumed Tank used to stop deploying.
+- **Flak Battery** paid the wave-clear bonus again on every resume into the shop.
+- **Hull Breach** resumes a between-levels save into the shop, and picking a level from the menu now closes the menu and shop.
+- **Mouse players could not use** some menu settings in Hull Breach, Feedline and Shield Wall.
+- **Choke Point:** Space/Enter no longer starts waves behind the menu or armory, and a cancelled drag is dropped.
+- **Updates no longer delete other apps' caches** on the shared origin.
 
 ## v57 — Shield Wall: a stick and a fire button, and the review's fixes (2026-10-16)
 

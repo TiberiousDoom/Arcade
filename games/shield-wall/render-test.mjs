@@ -212,3 +212,12 @@ test('a formation reaching the ground ends the run as a landing', async () => {
   assert.equal(world.over, true);
   assert.match(g.window.document.getElementById('banner').textContent, /landed/i);
 });
+
+test('a press inside the menu is left to the menu', async () => {
+  const g = await bootAndStart(SHELL);
+  const doc = g.window.document;
+  doc.getElementById('menuBtn').click();
+  const press = new g.window.MouseEvent('pointerdown', { bubbles: true, cancelable: true });
+  doc.getElementById('prefShake').dispatchEvent(press);
+  assert.equal(press.defaultPrevented, false);
+});

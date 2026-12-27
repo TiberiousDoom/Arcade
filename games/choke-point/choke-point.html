@@ -578,6 +578,9 @@ function renderPicker() {
         writeDifficulty(d);
         E.resetGame(world, { difficulty: d, routeIndex: r });
         world.classUpgrades = readArmory();
+        dropResumeOffer();           // this run replaces the saved one
+        clearRun(GAME_ID);
+        contBtnEl.remove();
         countRun();
         closePicker();
         // start it straight away: choosing a circuit *is* the decision to play it
@@ -1286,7 +1289,12 @@ addEventListener('pointermove', e => {
   hoverCell = p ? E.cellAt(world.L, p.x, p.y) : null;
 });
 
-addEventListener('pointercancel', () => { pressCell = null; });
+addEventListener('pointercancel', () => {
+  pressCell = null;
+  // a cancelled drag must not be finished by the next tap
+  if (dragMove >= 0 && moveIndex === dragMove) cancelMove();
+  dragMove = -1; dragFrom = null; dragType = null; hoverCell = null;
+});
 
 addEventListener('pointerup', e => {
   if (pressCell) { releaseCell(e); return; }
@@ -1317,10 +1325,12 @@ addEventListener('keydown', e => {
   else if (e.code === 'Digit2') selected = 'breaker';
   else if (e.code === 'Digit3') selected = 'coil';
   else if (e.code === 'Enter' || e.code === 'Space') {
+    // behind a banner, the menu or the armory the key belongs to the page
+    if (!world.running || world.over || pause.paused || shopOpen) return;
     e.preventDefault();
     // matches the button: startWave overlaps mid-wave, so it isn't gated on
     // betweenWaves any more
-    if (world.running && !world.over) E.startWave(world);
+    E.startWave(world);
   } else return;
   syncPalette();
 });
@@ -1554,6 +1564,14 @@ function onVictory() {
    whole board 60 times a second for no benefit. */
 
 let resumeOffered = false;
+let freshBtn = null;           // "New run", beside Continue while a save is offered
+
+/* Any other way of starting a run has to withdraw the offer, or the next "Play
+   again" would restore the old save over a finished run. */
+function dropResumeOffer() {
+  resumeOffered = false;
+  freshBtn?.remove();
+}
 
 /* Two different questions, and conflating them is what lost people's runs.
  *
@@ -1586,7 +1604,7 @@ function offerResume() {
   resumeOffered = true;
   showBanner('Resume run?', `<b style="color:var(--accent-hot)">${stored.label}</b>`, 'Continue');
   // a second button, so "start fresh" is one tap rather than a hidden gesture
-  const fresh = document.createElement('button');
+  const fresh = freshBtn = document.createElement('button');
   fresh.type = 'button';
   fresh.id = 'freshStart';
   fresh.textContent = 'New run';

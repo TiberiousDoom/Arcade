@@ -2063,3 +2063,23 @@ test('a scripted run survives several waves without corrupting state', () => {
   }
   assert.ok(true, 'ran without an assertion firing');
 });
+
+test('a restored run keeps wave tags and a deployer\'s clock', () => {
+  const w = E.createWorld();
+  for (let i = 0; i < 10; i++) E.startWave(w);
+  let tank;
+  for (let i = 0; i < 20000 && !tank; i++) {
+    w.integrity = 99;
+    E.step(w, 1 / 60);
+    tank = w.enemies.find(e => e.type === 'tank');
+  }
+  assert.ok(tank, 'setup: a tank is on the board');
+  assert.ok(w.spawnQueue.length, 'setup: spawns are still queued');
+  const r = E.createWorld();
+  assert.ok(E.hydrate(r, JSON.parse(JSON.stringify(E.snapshot(w)))));
+  const back = r.enemies.find(e => e.type === 'tank');
+  assert.equal(back.deployIn, tank.deployIn);
+  assert.equal(back.stopFor, tank.stopFor);
+  assert.equal(back.wave, tank.wave);
+  assert.equal(r.spawnQueue[0].wave, w.spawnQueue[0].wave);
+});

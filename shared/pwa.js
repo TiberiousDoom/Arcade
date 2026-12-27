@@ -14,7 +14,7 @@
    costing one extra reload instead of a debugging detour. */
 if (new URLSearchParams(location.search).has('nosw')) {
   navigator.serviceWorker?.getRegistrations().then(rs => rs.forEach(r => r.unregister()));
-  caches?.keys().then(ks => ks.forEach(k => caches.delete(k)));
+  caches?.keys().then(ks => ks.filter(k => k.startsWith('arcade-')).forEach(k => caches.delete(k)));
   console.info('Service worker disabled for this load (?nosw). Reload once more for fresh files.');
 } else if ('serviceWorker' in navigator) {
   // Registration competes with the game's first frames for the main thread;

@@ -206,7 +206,7 @@ function onMove(e) {
 const surface = $('stage');
 surface.addEventListener('pointerdown', e => {
   // let the ? button and the banner buttons work normally
-  if (e.target.closest('button')) return;
+  if (e.target.closest('button, #menuPanel')) return;
   // capture can legitimately fail (pointer already gone); steering still works
   try { surface.setPointerCapture(e.pointerId); } catch {}
   onDown(e);
@@ -362,6 +362,9 @@ function startAtLevel(n) {
   world.running = true;
   started = true;
   gfx.clear();
+  dropResumeOffer();           // this run replaces the saved one
+  $('shop').classList.remove('on');
+  pause.resume();              // the menu that opened the level grid
   closeLevelSelect();
   hideBanner();
   sync();
@@ -579,6 +582,14 @@ function drawEffects() {
    because GAME_ID is a const declared above the loop, not hoisted. */
 
 let resumeOffered = false;
+let freshBtn = null;           // "New run", beside Continue while a save is offered
+
+/* Any other way of starting a run has to withdraw the offer, or the next "Play
+   again" would restore the old save over a finished run. */
+function dropResumeOffer() {
+  resumeOffered = false;
+  freshBtn?.remove();
+}
 
 /* Guarded on `started` rather than on `world.running`, because the states most
    worth saving are exactly the ones where the game is paused behind a banner —
@@ -611,7 +622,7 @@ addEventListener('pagehide', saveNow);
   resumeOffered = true;
   showBanner('Resume run?', `You left off at <b style="color:var(--brass)">${stored.label}</b>.`, 'Continue');
 
-  const fresh = document.createElement('button');
+  const fresh = freshBtn = document.createElement('button');
   fresh.type = 'button';
   fresh.textContent = 'New run';
   fresh.style.cssText = 'margin-left:8px;background:#1b3038;color:var(--bone)';
@@ -624,7 +635,7 @@ addEventListener('pagehide', saveNow);
   $('go').after(fresh);
 
   // capture, so this runs before the main handler decides to reset or advance
-  $('go').addEventListener('click', function once() {
+  $('go').addEventListener('click', function once(e) {
     $('go').removeEventListener('click', once, { capture: true });
     if (!resumeOffered) return;
     resumeOffered = false;
@@ -632,6 +643,13 @@ addEventListener('pagehide', saveNow);
     if (!E.hydrate(world, stored.snap)) E.resetGame(world);
     clearRun(GAME_ID);
     sync();
+    // saved between levels: back to the shop, not straight past it
+    if (world.levelClear) {
+      e.stopImmediatePropagation();
+      started = true;
+      hideBanner();
+      openShop();
+    }
   }, { capture: true });
 })();
 

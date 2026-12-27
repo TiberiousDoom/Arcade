@@ -1630,8 +1630,10 @@ export function snapshot(w) {
     enemies: w.enemies.map(e => ({
       type: e.type, dist: e.dist, hp: e.hp, maxhp: e.maxhp, speed: e.speed, r: e.r,
       slow: e.slow, slowStrength: e.slowStrength, marked: e.marked,
+      // the wave it belongs to (the win asks), and a deployer's clock
+      wave: e.wave, deployIn: e.deployIn, stopFor: e.stopFor,
     })),
-    spawnQueue: w.spawnQueue.map(s => ({ type: s.type, at: s.at })),
+    spawnQueue: w.spawnQueue.map(s => ({ type: s.type, at: s.at, wave: s.wave })),
   };
 }
 
@@ -1689,7 +1691,7 @@ export function hydrate(w, snap) {
   w.slugs = [];
   // a mode, not run state: a resumed wave arrives at its own pace until asked
   w.rushing = false;
-  w.spawnQueue = snap.spawnQueue ? snap.spawnQueue.map(s => ({ type: s.type, at: s.at })) : [];
+  w.spawnQueue = snap.spawnQueue ? snap.spawnQueue.map(s => ({ type: s.type, at: s.at, wave: s.wave })) : [];
   return true;
 }
 

@@ -128,3 +128,36 @@ test('backing out of the resume banner does not destroy the saved run', async ()
   assert.deepEqual(third.errors, [], 'the third visit threw');
   assert.ok(third.world.wave >= 1);
 });
+
+test('picking a circuit withdraws the resume offer', async () => {
+  const first = await bootAndStart(SHELL);
+  await playAWhile(first, 60);
+  first.world.score = 7777;
+  first.window.dispatchEvent(new first.window.Event('pagehide'));
+  const KEY = 'arcade:run:choke-point';
+  const g = bootGame(SHELL, { storage: {
+    [KEY]: first.window.localStorage.getItem(KEY),
+    'arcade:choke-point:progress': JSON.stringify({ wins: { easy: [0] }, best: 20, runs: 5 }),
+  } });
+  await wait(300);
+  const doc = g.window.document;
+  doc.getElementById('pickOpen').click();
+  doc.querySelector('#pick button:not([disabled]):not(#pickClose)').click();
+  assert.equal(g.window.localStorage.getItem(KEY), null, 'the old save is gone');
+  assert.equal(doc.getElementById('freshStart'), null);
+  g.world.over = true;
+  doc.getElementById('go').click();
+  assert.equal(g.world.score, 0, '"Play again" did not restore the old run');
+  assert.deepEqual(g.errors, []);
+});
+
+test('Space does not start waves behind the menu', async () => {
+  const g = await bootAndStart(SHELL);
+  const press = () => g.window.dispatchEvent(new g.window.KeyboardEvent('keydown', { code: 'Space' }));
+  g.window.document.getElementById('menuBtn').click();
+  press();
+  assert.equal(g.world.wave, 0);
+  g.window.document.getElementById('menuResume').click();
+  press();
+  assert.equal(g.world.wave, 1);
+});

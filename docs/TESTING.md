@@ -1,4 +1,4 @@
-# Device test checklist — build v57
+# Device test checklist — build v58
 
 For a real phone, via **https://tiberiousdoom.github.io/Arcade/**. These are the
 questions a desk cannot answer — thumb reach, legibility at real size, frame
@@ -12,13 +12,13 @@ settled, record the outcome in STATUS.md and delete the section.
 
 ---
 
-## 0. First: confirm you're on v57
+## 0. First: confirm you're on v58
 
 The service worker serves cache-first, so a phone keeps running an old build
 until the new worker takes over, and every observation below would then be
 about the wrong code.
 
-- [ ] Open any game's menu and check the bottom line reads **Arcade v57**.
+- [ ] Open any game's menu and check the bottom line reads **Arcade v58**.
 - [ ] If it doesn't: fully close the app, reopen, and reload once more. The
       first load installs the new worker, the second reads from it.
 
