@@ -3,6 +3,8 @@
 Cross-game code, extracted from the game shells once they had genuinely
 duplicated it (not designed up front — see [docs/DECISIONS.md](../docs/DECISIONS.md)).
 
+- **[cabinet.css](cabinet.css)** — the two cabinet pages, and `cards/` the scenes on
+  their cards (`tools/shoot-cards.mjs`).
 - **[theme.css](theme.css)** — the cabinet look: palette, page reset, header,
   `#stage`, `#banner`, buttons, footer, media queries. Every shell links it and
   then adds only its own rules. Per-game variation goes through the custom

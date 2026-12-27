@@ -44,6 +44,34 @@ for (const [game, size, layers = 1] of [['airburst', '600x1100'], ['shield-wall'
   });
 }
 
+test('each Choke Point tower key carries a drawing of its own tower', async () => {
+  const g = await boot('choke-point');
+  const icons = [...g.window.document.querySelectorAll('.pick canvas')];
+  assert.equal(icons.length, g.E.TOWER_KEYS.length);
+  const pixels = icons.map(cv => cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data);
+  assert.equal(new Set(pixels.map(px => Buffer.from(px).toString('base64'))).size, icons.length, 'all different');
+  for (const px of pixels) {
+    let ink = 0; for (let i = 3; i < px.length; i += 4) if (px[i] > 200) ink++;
+    assert.ok(ink > px.length / 4 * .1, 'and none blank');
+  }
+});
+
+test('the wave button pictures are drawn, and all different', async () => {
+  const g = await boot('choke-point');
+  const seen = new Map();
+  for (const n of [2, 5, 11, 15, 25, 40]) {
+    g.world.wave = n; run(g, 1, 1000 + n * 20);
+    for (const cv of g.window.document.querySelectorAll('#startWave .nx canvas')) {
+      const px = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+      assert.ok(px.some((v, i) => i % 4 === 3 && v > 200), `${cv.dataset.enemy} is blank`);
+      seen.set(cv.dataset.enemy, Buffer.from(px).toString('base64'));
+    }
+  }
+  assert.ok(seen.size >= 5, [...seen.keys()].join());
+  assert.equal(new Set(seen.values()).size, seen.size);
+  assert.deepEqual(g.errors, []);
+});
+
 test('a crowded Choke Point board blits its machines rather than redrawing them', async () => {
   const g = await boot('choke-point');
   const { world, E } = g;

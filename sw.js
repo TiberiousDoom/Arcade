@@ -11,7 +11,7 @@
    static, versioned by hand, and the whole point is offline play. Stale-while-
    revalidate would spare the version bump but would also serve one stale run
    after every update, which is worse for a game than a manual discipline. */
-const CACHE_VERSION = 'arcade-v68';
+const CACHE_VERSION = 'arcade-v69';
 
 /* Relative URLs, resolved against this file's location — so the app still
    works when served from a subpath (a GitHub Pages project site, say) rather
@@ -23,6 +23,7 @@ const PRECACHE = [
   './manifest.webmanifest',
 
   './shared/theme.css',
+  './shared/cabinet.css',
   './shared/fit.js',
   './shared/fx.js',
   './shared/backdrop.js',
@@ -64,6 +65,10 @@ const PRECACHE = [
   './games/shield-wall/engine.js',
   './games/bulkhead/bulkhead.html',
   './games/bulkhead/engine.js',
+
+  // the scene on each cabinet card
+  ...['flak-battery', 'choke-point', 'feedline', 'hull-breach', 'airburst', 'shield-wall', 'bulkhead']
+    .map(id => `./shared/cards/${id}.webp`),
 
   './wiki/index.html',
   './wiki/entries.js',

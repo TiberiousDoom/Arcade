@@ -1,26 +1,36 @@
-# Device test checklist — build v68
+# Device test checklist — build v69
 
 For a real phone, via **https://tiberiousdoom.github.io/Arcade/**. These are the
 questions a desk cannot answer — thumb reach, legibility at real size, frame
 rate, and whether the balance numbers are any good. Every item here was
 reviewed only at a desk, through node-canvas or a desktop browser.
 
-Rewritten 2026-10-13 for v49, updated for v68. The v22 checklist it replaces had sat for 27
+Rewritten 2026-10-13 for v49, updated for v69. The v22 checklist it replaces had sat for 27
 builds; the items it asked about have since been answered in feedback rounds,
 superseded by later builds, or carried forward below. When a section is
 settled, record the outcome in STATUS.md and delete the section.
 
 ---
 
-## 0. First: confirm you're on v68
+## 0. First: confirm you're on v69
 
 The service worker serves cache-first, so a phone keeps running an old build
 until the new worker takes over, and every observation below would then be
 about the wrong code.
 
-- [ ] Open any game's menu and check the bottom line reads **Arcade v68**.
+- [ ] Open any game's menu and check the bottom line reads **Arcade v69**.
 - [ ] If it doesn't: fully close the app, reopen, and reload once more. The
       first load installs the new worker, the second reads from it.
+
+---
+
+## 0a1. The interface makeover (v69)
+
+- [ ] Do the buttons feel like buttons, and is it clear when Auto, Rush and speed are on?
+- [ ] Is the small text readable, indoors and in daylight?
+- [ ] Choke Point: can you tell the four towers apart by picture?
+- [ ] Does the start panel hide anything you want to see?
+- [ ] Is anything cut off near the notch or the bottom bar?
 
 ---
 
@@ -47,7 +57,7 @@ about the wrong code.
 
 - [ ] Airburst, Shield Wall, Hull Breach: does the scenery ever hide a warhead, bomb or ball?
 - [ ] Airburst: do the cities read as cities worth defending?
-- [ ] Cabinets: are locked cards readable, and is the moving art welcome or distracting?
+- [ ] Cabinets: are locked cards readable?
 
 ---
 
@@ -190,8 +200,8 @@ Best judged as a new player: clear the site data for the Pages URL first
       take you, and did you use the 2x and 4x buttons?
 - [ ] After wave 20, does it feel dangerous, unfair, or still too easy?
 - [ ] Circuits 3 to 5 start with 60 more components. Is the opening still a wall?
-- [ ] The wave button shows a cube per enemy type, or "New:" and a name. Can you
-      read it at a glance? Does anything spill off it once +5 is there?
+- [ ] The wave button pictures the three most dangerous enemies coming, or "New:" and a
+      name. Can you tell which they are? Does anything spill off it once +5 is there?
 - [ ] Sever costs less, reaches further and marks a wider area. Do you buy it?
 
 ## 5. The whole app

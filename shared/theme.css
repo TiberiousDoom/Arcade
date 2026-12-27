@@ -36,20 +36,36 @@
   --scale:#3fae8f;
   --alarm:#e0503c;
   --bone:#e6e9e2;
-  --dim:#63797f;
-  --line:#23383f;
+  --dim:#93a7ac;
+  --line:#2f434a;
 
   /* per-game hooks — override these in the shell */
   --accent:var(--brass);      /* title highlight + primary button */
   --accent-hot:#e3b929;       /* that button, hovered */
   --accent-ink:#1a1405;       /* text on that button */
   --board-max:880px;          /* the shell's max width, matched to the board */
-  /* How round every button in a shell is. Square by default, which is what the
-     cabinet has always looked like; Choke Point rounds them because a board
-     under a thumb reads better with softened targets. One hook rather than a
-     local rule per button: a shell that redeclares the shared button styling
-     drifts from it the next time this file changes. */
-  --btn-radius:0px;
+  /* How round every button in a shell is. One hook rather than a local
+     rule per button: a shell that redeclares the shared button styling drifts
+     from it the next time this file changes. */
+  --btn-radius:8px;
+
+  /* The machine. The page is a steel console and the board is its screen.
+     One rule runs through all of it: **raised can be pressed, sunk only
+     shows.** Keys use --key, readouts and lists use --well with --sunk, and a
+     key that is switched on stays pressed in (--key-down) and lit. The light
+     comes from above, as it does on the machines in both art.js files. */
+  --steel:#2d3e45;            /* an ordinary key */
+  --well:#0b1316;             /* anything cut into the plate */
+  --sheet:linear-gradient(180deg,#2a3940,#1c282d 45%,#172126);
+  --bolts:radial-gradient(circle at 10px 10px,#b4c1c5 0 1.1px,#5f6f75 1.4px 2.4px,#0a1114 2.7px 3.5px,transparent 3.8px),
+    radial-gradient(circle at calc(100% - 10px) 10px,#b4c1c5 0 1.1px,#5f6f75 1.4px 2.4px,#0a1114 2.7px 3.5px,transparent 3.8px),
+    radial-gradient(circle at 10px calc(100% - 10px),#b4c1c5 0 1.1px,#5f6f75 1.4px 2.4px,#0a1114 2.7px 3.5px,transparent 3.8px),
+    radial-gradient(circle at calc(100% - 10px) calc(100% - 10px),#b4c1c5 0 1.1px,#5f6f75 1.4px 2.4px,#0a1114 2.7px 3.5px,transparent 3.8px);
+  --plate:var(--bolts),var(--sheet);
+  --edge:inset 0 1px 0 rgba(255,255,255,.16),inset 0 -2px 0 rgba(0,0,0,.35),0 0 0 1px #060a0c,0 8px 22px rgba(0,0,0,.5);
+  --sunk:inset 0 2px 4px rgba(0,0,0,.75),0 1px 0 rgba(255,255,255,.1);
+  --key:inset 0 1px 0 rgba(255,255,255,.28),inset 0 14px 12px -10px rgba(255,255,255,.2),inset 0 -3px 0 rgba(0,0,0,.32),0 0 0 1px #060a0c,0 2px 3px rgba(0,0,0,.45);
+  --key-down:inset 0 2px 6px rgba(0,0,0,.6),0 0 0 1px #060a0c,0 1px 0 rgba(255,255,255,.1);
 }
 
 *{
@@ -66,7 +82,7 @@
 
 html,body{height:100%;overscroll-behavior:none}
 body{
-  background:var(--void);
+  background:linear-gradient(180deg,#26343a,#172125 130px,#10181b) no-repeat fixed var(--void);
   color:var(--bone);
   font-family:'Chivo Mono',ui-monospace,monospace;
   /* `align-items:flex-start`, not `center`, and that matters. A centerd flex
@@ -101,11 +117,11 @@ body.scrolls{overflow-y:auto;height:auto;min-height:100%}
 
 header{
   display:flex;align-items:baseline;justify-content:space-between;gap:12px;
-  flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:8px;
+  flex-wrap:wrap;gap:4px 12px;
   /* `relative` + `padding-right` host the absolutely-positioned #menuBtn:
      the padding reserves its column so the HUD wraps rather than running
      underneath it. See the #menuBtn rule for why it isn't a flex item. */
-  position:relative;padding-right:48px;
+  position:relative;padding-right:58px;min-height:50px;
 }
 h1{
   font-family:'Archivo Black',system-ui,sans-serif;
@@ -119,8 +135,9 @@ h1 span{color:var(--accent)}
    what you glance at. `white-space:nowrap` per item stops a label splitting
    from its number when the row wraps on a narrow phone. */
 .meta{
-  display:flex;gap:8px 14px;flex-wrap:wrap;align-items:baseline;
-  font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);
+  display:flex;gap:4px 14px;flex-wrap:wrap;align-items:baseline;
+  background:var(--well);box-shadow:var(--sunk);border-radius:5px;padding:4px 9px;
+  font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);
 }
 .meta > *{display:flex;align-items:baseline;gap:5px;white-space:nowrap}
 .meta b{color:var(--bone);font-weight:700;font-size:13px;letter-spacing:.02em}
@@ -138,7 +155,8 @@ h1 span{color:var(--accent)}
 
 #stage{
   position:relative;width:100%;
-  border:1px solid var(--line);
+  border:1px solid #04080a;border-radius:4px;
+  box-shadow:0 0 0 2px #35474e,0 0 0 3px #060a0c;
   background:radial-gradient(120% 80% at 50% 0%, #16303a 0%, var(--deep) 55%, var(--void) 100%);
 }
 canvas{display:block;width:100%;height:auto;touch-action:none;margin:0 auto}
@@ -148,18 +166,29 @@ body:not(.scrolls) #stage{touch-action:none}
 
 #banner{
   position:absolute;inset:0;display:flex;flex-direction:column;
-  align-items:center;justify-content:center;gap:14px;
-  background:rgba(11,20,24,.9);text-align:center;padding:20px;
+  align-items:center;justify-content:center;
+  background:radial-gradient(75% 45% at 50% 50%,rgba(5,9,11,.72),rgba(5,9,11,.3));text-align:center;padding:16px;
 }
+/* The words go on a plate and the scene stays in view round it. The strip along
+   the top is the same hazard paint the machines wear, in the game's colour. */
+#banner .panel{
+  display:flex;flex-direction:column;align-items:center;gap:14px;
+  width:100%;max-width:320px;max-height:100%;overflow-y:auto;padding:32px 24px 24px;border-radius:8px;
+  background:repeating-linear-gradient(115deg,var(--accent) 0 9px,#0b1215 9px 18px) 50% 0/calc(100% - 40px) 7px no-repeat,var(--plate);
+  box-shadow:var(--edge);
+}
+#banner button{width:100%;min-height:50px;font-size:13px}
+#banner button:not(#go){background:var(--steel);color:var(--bone)}
+#banner button.danger{background:#4a2620;color:#f0bfb4}
 #banner.hide{display:none}
 #banner h2{font-family:'Archivo Black',sans-serif;font-size:clamp(20px,5vw,34px);text-transform:uppercase;letter-spacing:-.02em}
-#banner p{font-size:12px;color:var(--dim);max-width:40ch;line-height:1.7}
+#banner p{font-size:12.5px;color:#b9c7ca;max-width:40ch;line-height:1.6}
 #banner kbd{background:#1b2f36;border:1px solid #2c4650;padding:1px 5px;font:inherit;font-size:11px;color:var(--bone)}
 
 button{
   font:600 12px/1 'Chivo Mono',monospace;letter-spacing:.16em;text-transform:uppercase;
   background:var(--accent);color:var(--accent-ink);border:0;padding:12px 24px;cursor:pointer;
-  border-radius:var(--btn-radius);
+  border-radius:var(--btn-radius);box-shadow:var(--key);
 }
 /* Hover is for pointers only.
    
@@ -188,7 +217,7 @@ button:focus-visible{outline:2px solid var(--bone);outline-offset:2px}
    The `transition` is on the release; the press is instant, because a
    *delayed* acknowledgement is worse than none. */
 button{transition:transform .12s ease-out, filter .12s ease-out, background .12s ease-out}
-button:not(:disabled):active{transform:scale(.96);filter:brightness(1.12)}
+button:not(:disabled):active{transform:translateY(2px);filter:brightness(1.12);box-shadow:var(--key-down)}
 /* …unless the finger has slid off it. A touch pointer keeps implicit capture,
    so `:active` stays lit while the finger is somewhere else entirely — telling
    the player the tap is still live at the exact moment it has been cancelled.
@@ -196,7 +225,7 @@ button:not(:disabled):active{transform:scale(.96);filter:brightness(1.12)}
 button.tapOff:active,a.tapOff:active{transform:none;filter:none;opacity:.6}
 /* Disabled buttons must stay inert: a press animation on a button that will
    not act is a promise the UI does not keep. */
-button:disabled{transform:none}
+button:disabled{transform:none;box-shadow:0 0 0 1px #060a0c}
 
 /* ---- the single menu button, replacing the old help/mute/pause trio ----
    Three always-visible corner buttons used to sit on top of the board and
@@ -220,19 +249,19 @@ button:disabled{transform:none}
      was 40 — fine under a mouse, and the one control a player reaches for
      mid-run with a thumb, so it gets the full size. */
   width:48px;height:48px;padding:0;
-  background:transparent;color:var(--dim);
-  border:1px solid var(--line);border-radius:50%;
+  background:var(--steel);color:var(--bone);
+  border-radius:var(--btn-radius);
   font:700 16px/1 'Chivo Mono',monospace;letter-spacing:0;
   display:flex;align-items:center;justify-content:center;
 }
-@media (hover: hover) { #menuBtn:hover{background:transparent;color:var(--bone);border-color:var(--dim)} }
-#menuBtn.on{color:var(--accent);border-color:var(--accent)}
+@media (hover: hover) { #menuBtn:hover{background:#38505a} }
+#menuBtn.on{color:var(--accent-hot);background:#1b272c;box-shadow:var(--key-down)}
 
 #menuPanel{
   position:absolute;inset:0;z-index:6;display:none;
   flex-direction:column;gap:12px;
-  background:rgba(11,20,24,.97);
-  padding:22px 20px;overflow-y:auto;
+  background:var(--plate);box-shadow:inset 0 1px 0 rgba(255,255,255,.16);
+  padding:24px 20px 20px;overflow-y:auto;
   text-align:left;
 }
 #menuPanel.on{display:flex}
@@ -240,12 +269,15 @@ button:disabled{transform:none}
   font-family:'Archivo Black',sans-serif;
   font-size:clamp(14px,4vw,18px);text-transform:uppercase;letter-spacing:-.01em;
 }
-.menuActions{display:flex;flex-wrap:wrap;gap:8px}
+.menuActions{display:flex;flex-wrap:wrap;gap:10px}
+/* one bright key, the way back; the rest are ordinary ones */
+.menuActions button{flex:1 1 0}
+.menuActions button:not(#menuResume){background:var(--steel);color:var(--bone)}
 /* Per-game settings, injected into the menu panel via makeMenu's `extra`
    slot. Feedline puts swipe sensitivity and its input-mode choice here;
    Flak Battery puts the power-up drops switch. */
 .menuSettings{display:flex;flex-direction:column;gap:10px;
-  padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  padding:12px;background:var(--well);box-shadow:var(--sunk);border-radius:6px}
 .menuSettings h3{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);font-weight:700}
 .menuSettings label{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--bone)}
 .menuSettings input[type=range]{flex:1}
@@ -253,32 +285,44 @@ button:disabled{transform:none}
 /* A link out to a page (the field guide): a row the size of a button. */
 .menuSettings a{
   display:flex;align-items:center;min-height:48px;padding:10px 14px;
-  border:1px solid var(--line);border-radius:var(--btn-radius);background:#12222a;
+  border-radius:var(--btn-radius);background:var(--steel);box-shadow:var(--key);
   font-size:12px;font-weight:600;color:var(--bone);text-decoration:none;
 }
-@media (hover: hover) { .menuSettings a:hover{background:#18303a;border-color:var(--dim)} }
+@media (hover: hover) { .menuSettings a:hover{background:#38505a} }
 /* Destructive settings buttons — Choke Point's "Reset armory", Flak Battery's
    "Reset research". Both throw away every run's worth of permanent progress, so
    they get a thumb-sized target and a look that is plainly not the accent
    color used by things you are meant to press. */
 .menuSettings button{
   min-height:48px;padding:10px 14px;font-size:11px;letter-spacing:.08em;
-  text-transform:uppercase;background:#2a1a17;color:#e0a89c;
-  border:1px solid var(--line);border-radius:var(--btn-radius);cursor:pointer;
+  text-transform:uppercase;background:#4a2620;color:#f0bfb4;
+  border-radius:var(--btn-radius);cursor:pointer;
 }
-@media (hover: hover) { .menuSettings button:hover{background:#3a241f} }
-.menuActions button{min-height:48px;padding:10px 18px}
+@media (hover: hover) { .menuSettings button:hover{background:#5a3028} }
+.menuActions button{min-height:50px;padding:10px 12px}
 /* The effects block makeMenu builds for every game. Rows are label-wrapped, so
    the whole row is the hit target rather than just the box — a 13px checkbox
    is nobody's thumb target. */
 .menuSettings select{
-  min-height:48px;padding:0 8px;background:#12222a;color:var(--bone);
-  border:1px solid var(--line);border-radius:var(--btn-radius);
+  min-height:44px;margin-left:auto;padding:0 8px;background:var(--steel);color:var(--bone);
+  border:0;box-shadow:var(--key);border-radius:var(--btn-radius);
   font:600 11px/1 'Chivo Mono',monospace;letter-spacing:.08em;cursor:pointer;
 }
-.menuSettings label:has(input[type=checkbox]){min-height:48px;cursor:pointer}
-.menuSettings input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent);cursor:pointer}
-#menuMute.off{color:#3a4b52;background:#1b3038}
+/* A checkbox is a slide switch: words on the left, the switch on the right. */
+.menuSettings label:has(input[type=checkbox]){min-height:44px;cursor:pointer}
+.menuSettings input[type=checkbox]{
+  -webkit-appearance:none;appearance:none;order:2;margin-left:auto;flex:none;position:relative;
+  width:50px;height:28px;border-radius:14px;background:#1a2529;box-shadow:var(--sunk);cursor:pointer;
+}
+.menuSettings input[type=checkbox]::before{
+  content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;
+  background:radial-gradient(circle at 38% 30%,#dfe7e9,#7f9197 60%,#4b5b61);box-shadow:0 1px 3px rgba(0,0,0,.6);transition:transform .14s ease-out;
+}
+.menuSettings input[type=checkbox]:checked{background:var(--accent)}
+.menuSettings input[type=checkbox]:checked::before{transform:translateX(22px)}
+.menuSettings input[type=radio],.menuSettings input[type=range]{accent-color:var(--accent)}
+.menuSettings input:focus-visible,.menuSettings select:focus-visible{outline:2px solid var(--bone);outline-offset:2px}
+.menuActions #menuMute.off{color:var(--dim);background:#1b272c;box-shadow:var(--key-down)}
 #menuPanel dl{display:grid;grid-template-columns:auto 1fr;gap:7px 12px;align-items:baseline}
 #menuPanel dt{
   font-size:10px;letter-spacing:.12em;text-transform:uppercase;
@@ -288,9 +332,9 @@ button:disabled{transform:none}
 #menuPanel ul{list-style:none;display:flex;flex-direction:column;gap:6px;margin-top:2px}
 #menuPanel li{
   font-size:11px;line-height:1.5;color:var(--dim);
-  padding-left:12px;position:relative;
+  padding-left:14px;position:relative;
 }
-#menuPanel li::before{content:'—';position:absolute;left:0;color:var(--line)}
+#menuPanel li::before{content:'';position:absolute;left:1px;top:.5em;width:5px;height:5px;border-radius:50%;background:#5f6f75;box-shadow:0 0 0 1px #0a1114}
 /* one line of setting under the panel title — present, but clearly not
    instructions, so it can be skipped without missing anything playable */
 #menuPanel .lore{
@@ -298,7 +342,7 @@ button:disabled{transform:none}
   border-left:2px solid var(--line);padding-left:10px;margin:-2px 0 4px;
 }
 /* the build string, deliberately the quietest thing in the panel */
-#menuPanel .build{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--line);margin-top:auto}
+#menuPanel .build{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:#6f8389;margin-top:auto}
 
 footer{font-size:10px;letter-spacing:.1em;color:var(--dim);display:flex;gap:16px;flex-wrap:wrap;text-transform:uppercase}
 
@@ -310,8 +354,12 @@ footer{font-size:10px;letter-spacing:.1em;color:var(--dim);display:flex;gap:16px
     padding-left:calc(8px + env(safe-area-inset-left,0px));
     padding-right:calc(8px + env(safe-area-inset-right,0px));
   }
-  .meta{gap:6px 11px;font-size:8px}
+  .meta{gap:3px 10px;font-size:8px;padding:3px 8px}
   .meta b{font-size:12px}
+}
+/* the narrowest phones: the readout stays on one line, or it costs board */
+@media (max-width:340px){ .meta{gap:3px 7px;letter-spacing:.03em;padding:3px 6px} }
+@media (max-width:560px){
   footer{display:none}
 }
 
@@ -323,7 +371,7 @@ footer{font-size:10px;letter-spacing:.1em;color:var(--dim);display:flex;gap:16px
 @media (max-height:520px) and (orientation:landscape){
   body{padding:4px;padding-top:calc(4px + env(safe-area-inset-top,0px));padding-left:calc(4px + env(safe-area-inset-left,0px));padding-right:calc(4px + env(safe-area-inset-right,0px))}
   #shell{max-width:none;gap:4px}
-  header{padding-bottom:4px}
+  header{min-height:48px}
   h1{font-size:13px}
   .meta{font-size:9px;gap:9px}
   footer{display:none}

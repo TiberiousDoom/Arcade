@@ -18,10 +18,6 @@
     --accent-hot:#6fb7e8;
     --accent-ink:#06121f;
     --board-max:780px;
-    /* Every button on this board is a thumb target sitting under a hand, and
-       square corners on a strip of six of them read as one slab. Set once here
-       rather than per rule — the theme's own button styling picks it up. */
-    --btn-radius:10px;
   }
 
   /* While a full-board panel is up — the armory or the circuit picker — the
@@ -45,17 +41,22 @@
      across on one row now, at whatever width there is. */
   /* A class that has not been earned. Still on the strip — that is the point —
      but plainly not something you can place. */
-  .pick.locked{opacity:.42;border-style:dashed}
+  .pick.locked{opacity:.5;background:#1a2529;box-shadow:0 0 0 1px #060a0c}
   .pick.locked .cost{color:var(--dim)}
   /* Sized for thumbs, not cursors — these were reported as too small to hit
      reliably on a phone. Keep min-height at or above ~64px. */
   .pick{
     flex:1 1 0;min-width:0;min-height:72px;
-    border:1px solid var(--line);background:#0f2027;color:var(--bone);
-    border-radius:var(--btn-radius);padding:10px 11px;cursor:pointer;text-align:left;
+    position:relative;background:var(--steel);color:var(--bone);
+    padding:10px 11px;text-align:left;
     display:flex;flex-direction:column;gap:3px;
   }
-  .pick.on{border-color:var(--accent-hot);background:#13293a}
+  /* chosen: pressed in, and lit */
+  .pick.on{background:#14252f;box-shadow:var(--key-down),inset 0 0 0 2px var(--accent-hot)}
+  /* the tower itself, in the corner the words leave free */
+  .pick canvas{position:absolute;right:4px;bottom:4px;width:30px;height:30px;pointer-events:none}
+  .pick.locked canvas{display:none}
+  @media (min-width:561px){ .pick canvas{width:48px;height:48px;bottom:12px;right:10px} .pick .blurb{padding-right:52px} }
   /* Unaffordable is a *look*, not a disabled button. Palette taps must always
      select, so you can pick what you are saving up for and watch the cost —
      v26 disabled these and then silently moved the selection elsewhere when
@@ -73,7 +74,8 @@
      showed up as dead space either side of the board). */
   #waveRow{flex:1 1 100%;display:flex;gap:8px}
   #waveRow button{flex:1 1 0;min-width:0;min-height:52px;padding:12px 6px}
-  #ffWave, #contWave{background:#1b3038;color:var(--bone);border:1px solid transparent}
+  #ffWave, #contWave{background:var(--steel);color:var(--bone)}
+  #waveRow svg{width:24px;height:24px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
   /* An "on" toggle has to be unmistakable at a glance mid-wave. The old state
      was `--accent` on `--accent-ink`, a muted blue that read as "slightly
      different button" rather than "this is switched on" — reported as hard to
@@ -82,24 +84,24 @@
      popup's targeting buttons, which had the identical problem. */
   #ffWave.on, #contWave.on{
     background:var(--accent-hot);color:var(--accent-ink);
-    border-color:var(--accent-hot);box-shadow:0 0 8px rgba(111,183,232,.55);font-weight:700;
+    box-shadow:var(--key-down),0 0 10px rgba(111,183,232,.55);font-weight:700;
   }
   /* Rush is a latch: it stays down while the wave is being hurried. Alarm red
      rather than the accent the two mode toggles use, and physically pressed —
      inset shadow, no lift — because it is the one control that is costing you
      something for as long as it is on. */
   #rushWave.on{
-    background:var(--alarm);color:#1a0705;border-color:var(--alarm);
-    box-shadow:inset 0 2px 6px rgba(0,0,0,.45);font-weight:700;
+    background:var(--alarm);color:#1a0705;
+    box-shadow:var(--key-down);font-weight:700;
     transform:translateY(1px);
   }
-  #startWave{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+  #startWave{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
   #startWave .wv{white-space:nowrap;letter-spacing:.02em}
-  #startWave .nx{display:flex;align-items:center;justify-content:center;gap:clamp(1px,.3vw,2px);height:13px;max-width:100%;
-    padding:0 4px;background:#0b1418;border-radius:3px;pointer-events:none}
-  /* twelve types at the end of the roster: the cubes give way, not the button */
-  #startWave .nx i{flex:0 1 6px;min-width:3px;height:6px}
-  #startWave .nx em{font:700 10px/1 'Chivo Mono',monospace;letter-spacing:0;text-transform:none;white-space:nowrap}
+  #startWave .nx{display:flex;align-items:center;justify-content:center;gap:2px;height:22px;max-width:100%;
+    padding:0 3px;background:var(--well);box-shadow:var(--sunk);border-radius:4px;pointer-events:none}
+  /* on the narrowest phones the pictures give way, not the button */
+  #startWave .nx canvas{flex:0 1 20px;min-width:0;width:20px;height:auto;aspect-ratio:1}
+  #startWave .nx em{color:var(--bone);font:700 10px/1 'Chivo Mono',monospace;letter-spacing:0;text-transform:none;white-space:nowrap}
   /* What calling this wave now would pay. In the corner, so it costs no height
      and the preview keeps its place. */
   #startWave{position:relative}
@@ -116,7 +118,7 @@
      than the `#waveRow button` rule above (id beats id, but id+element beats
      id alone), so it would silently lose and every button would come out the
      same width. */
-  #waveRow #startWave{flex:2.5 1 0;padding:8px 2px}
+  #waveRow #startWave{flex:2.5 1 0;padding:6px 2px}
   #waveRow #rushWave{flex:2 1 0}
   /* The icon buttons carry a glyph rather than a word, so they need the size a
      glyph needs — at 16px the continuous and armory marks were small enough to
@@ -127,7 +129,7 @@
   /* Sits with the two mode toggles rather than on a row of its own — see the
      comment where it is built. Tinted like them so the row reads as two verbs
      and three glyphs. */
-  #shopBtn{background:#1b3038;color:var(--bone)}
+  #shopBtn{background:var(--steel);color:var(--bone)}
 
   /* Phones: the palette drops its blurb and goes to one line per tower. The
      three blurbs cost ~28px of strip height to explain what the cost and the
@@ -149,27 +151,27 @@
 
   /* the tap-a-tower popup: targeting / sell */
   #tsel{position:absolute;z-index:6;display:none;flex-direction:column;gap:6px;
-    background:rgba(11,20,24,.97);border:1px solid var(--line);border-radius:6px;
-    padding:10px;min-width:150px}
+    background:var(--sheet);box-shadow:var(--edge);border-radius:8px;
+    padding:12px;min-width:150px}
   #tsel.on{display:flex}
   #tsel h3{font:700 11px/1 'Chivo Mono',monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--accent-hot)}
   #tsel button{padding:12px 14px;font-size:12px}
   #tsel .xp{font-size:10px;color:var(--dim);letter-spacing:.06em;
     display:flex;align-items:center;gap:6px}
-  #tsel .xpbar{flex:1 1 auto;height:5px;background:#16303a;border-radius:1px;overflow:hidden}
+  #tsel .xpbar{flex:1 1 auto;height:6px;background:#050a0c;box-shadow:var(--sunk);border-radius:2px;overflow:hidden}
   #tsel .xpbar i{display:block;height:100%;background:var(--accent)}
   #tsel .xp em{font-style:normal;flex:0 0 auto}
   #tsel .prio{display:flex;gap:4px}
   #tsel .prio button{flex:1 1 0;padding:10px 4px;font-size:10px;letter-spacing:.04em;
-    border:1px solid transparent}
+    background:var(--steel);color:var(--bone)}
   #tsel .prio button.on{
     background:var(--accent-hot);color:var(--accent-ink);
-    border-color:var(--accent-hot);box-shadow:0 0 8px rgba(111,183,232,.55);font-weight:700;
+    box-shadow:var(--key-down),0 0 10px rgba(111,183,232,.55);font-weight:700;
   }
-  #tsel .sell{background:#2a1a17;color:#e0a89c}
-  @media (hover: hover) { #tsel .sell:hover{background:#3a241f} }
-  #tsel .move{background:#16303a;color:var(--bone)}
-  @media (hover: hover) { #tsel .move:hover{background:#1d3d49} }
+  #tsel .sell{background:#4a2620;color:#f0bfb4}
+  @media (hover: hover) { #tsel .sell:hover{background:#5a3028} }
+  #tsel .move{background:var(--steel);color:var(--bone)}
+  @media (hover: hover) { #tsel .move:hover{background:#38505a} }
   #tsel .move:disabled{opacity:.45}
 
   /* The armory. Covers the stage like Flak Battery's shop, and for the same
@@ -187,7 +189,7 @@
        the stage if that ever fails to run. */
     max-height:var(--panel-max,100%);display:none;
     flex-direction:column;z-index:7;
-    background:rgba(11,20,24,.96);padding:12px 12px 14px;overflow-y:auto;gap:10px}
+    background:var(--plate);padding:20px 14px 16px;overflow-y:auto;gap:10px}
   #pick.on{display:flex}
   #pickHead h2{font-family:'Archivo Black',sans-serif;font-size:clamp(15px,3.6vw,19px);
     text-transform:uppercase;letter-spacing:-.02em}
@@ -198,8 +200,8 @@
      you read down, so putting them side by side lets one glance answer "which
      board" and the next answer "how hard" — where the old stacked row asked
      both questions in the same vertical scan. */
-  .pickRow{border:1px solid var(--line);border-radius:5px;padding:9px 10px;
-    display:flex;flex-direction:row;align-items:stretch;gap:12px;background:#0f2027}
+  .pickRow{border-radius:6px;padding:9px 10px;box-shadow:var(--sunk);
+    display:flex;flex-direction:row;align-items:stretch;gap:12px;background:var(--well)}
   .pickRow.locked{opacity:.45}
   .pickRow h3{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--bone)}
   .pickTop{display:flex;flex-direction:column;align-items:center;gap:6px;flex:none;
@@ -215,20 +217,20 @@
   /* 42px rather than 46: three stacked buttons are what sets a row's height,
      and there are five rows since v45 — the picker is the one panel that can
      still outgrow a short screen. */
-  .pickDiffs button{flex:1 1 0;min-height:42px;font-size:11px;letter-spacing:.1em;
+  .pickDiffs button{flex:1 1 0;min-height:42px;font-size:11px;letter-spacing:.1em;padding:0 8px;
     display:flex;flex-direction:row;align-items:center;justify-content:center;gap:8px}
   @media (max-width:360px){
     .pickMap{height:68px}
     .pickRow{gap:8px;padding:8px}
   }
-  .pickDiffs button.held{border:1px solid var(--accent)}
+  .pickDiffs button{background:var(--steel);color:var(--bone)}
+  .pickDiffs button.held{box-shadow:var(--key),inset 0 0 0 1px var(--accent-hot)}
   /* The tick is the one thing on this screen a player scans for, so it is sized
      to be seen rather than to fit the label. */
-  .pickDiffs .tick{font-size:17px;line-height:1;color:var(--accent)}
+  .pickDiffs .tick{font-size:17px;line-height:1;color:var(--accent-hot)}
   /* Locked difficulties read as locked, not merely as unresponsive. `disabled`
      alone left them the same colour as the ones you can press. */
-  .pickDiffs button:disabled{opacity:.34;background:#0c1a20;color:var(--dim);
-    border:1px dashed var(--line);cursor:default}
+  .pickDiffs button:disabled{opacity:.45;background:#1a2529;color:var(--dim);cursor:default}
   /* `bottom:auto` with `min-height:100%`, not `inset:0`.
      
      A full-board panel used to be exactly the stage's height, and the stage is
@@ -248,7 +250,7 @@
        the stage if that ever fails to run. */
     max-height:var(--panel-max,100%);display:none;
     flex-direction:column;z-index:7;
-    background:rgba(11,20,24,.96);padding:12px 12px 14px;overflow-y:auto;gap:8px}
+    background:var(--plate);padding:20px 14px 16px;overflow-y:auto;gap:8px}
   #shop.on{display:flex}
   #shopHead{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
   #shopHead h2{font-family:'Archivo Black',sans-serif;font-size:clamp(15px,3.6vw,19px);text-transform:uppercase;letter-spacing:-.02em}
@@ -281,14 +283,14 @@
      unevenness this is here to stop. */
   .armTable .cell{
     display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
-    height:46px;padding:4px 2px;border:1px solid var(--line);border-radius:var(--btn-radius);
-    background:#16303a;color:var(--bone);cursor:pointer;
+    height:46px;padding:4px 2px;
+    background:var(--steel);color:var(--bone);cursor:pointer;
   }
-  @media (hover: hover) { .armTable .cell:hover:not(:disabled){background:#1d3d49;border-color:var(--accent-hot)} }
+  @media (hover: hover) { .armTable .cell:hover:not(:disabled){background:#38505a} }
   /* the class's speciality and its opposite, marked on the cell rather than
      explained in a legend */
-  .armTable .cell.spec{border-color:var(--accent)}
-  .armTable .cell.weak{border-color:#5c3a33}
+  .armTable .cell.spec:not(:disabled){box-shadow:var(--key),inset 0 0 0 1px var(--accent-hot)}
+  .armTable .cell.weak:not(:disabled){box-shadow:var(--key),inset 0 0 0 1px #8a5045}
   .armTable .cell.broke{opacity:.5;cursor:default}
   /* Earned rows and columns, before they are earned — the same treatment Flak
      Battery gives a locked research rung, and for the same reason: this is the
@@ -304,8 +306,8 @@
   .armTable .ch.locked{opacity:.55}
   .armTable .cell.locked{
     display:flex;align-items:center;justify-content:center;gap:6px;
-    border:1px dashed var(--line);border-radius:var(--btn-radius);
-    background:#0c1a20;cursor:default;
+    border-radius:var(--btn-radius);box-shadow:var(--sunk);
+    background:var(--well);cursor:default;
     font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent-hot);
   }
   /* A locked *track* is one cell across the whole grid; a locked *class* is one
@@ -324,7 +326,7 @@
   .armTable .cell:disabled .px{color:var(--dim)}
   /* the five bought levels, so "how far along is this" is a glance not a sum */
   .armTable .pips{display:flex;gap:2px;width:100%;max-width:52px}
-  .armTable .pips i{flex:1 1 0;height:4px;background:#0d1c22;border-radius:1px}
+  .armTable .pips i{flex:1 1 0;height:4px;background:#050a0c;border-radius:1px}
   .armTable .pips i.on{background:var(--accent-hot)}
   @media (max-width:400px){
     .armTable{gap:4px}
@@ -338,6 +340,8 @@
   #shopClose,#pickClose{
     position:sticky;bottom:0;align-self:stretch;margin-top:auto;
     min-height:48px;padding:12px 28px;
+    /* and nothing shows through beneath it */
+    flex:none;box-shadow:var(--key),0 10px 0 7px #18242a;
   }
 
   /* a difficulty not yet earned: visible, so you know what is up there, but
@@ -347,7 +351,7 @@
   /* A class or track opened mid-run, said in passing rather than with a banner:
      the run keeps going, and the palette has already changed under it. */
   #unlockNote{position:absolute;left:50%;top:10px;transform:translateX(-50%);
-    padding:5px 12px;border:1px solid var(--accent-hot);background:rgba(4,10,12,.86);
+    padding:7px 13px;border-radius:6px;background:var(--sheet);box-shadow:var(--edge),inset 0 -2px 0 var(--accent-hot);
     color:var(--bone);font-size:11px;letter-spacing:.12em;text-transform:uppercase;
     white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .35s}
   #unlockNote.on{opacity:1}
@@ -400,9 +404,11 @@
       <button id="pickClose">Back</button>
     </div>
     <div id="banner">
+      <div class="panel">
       <h2>Choke Point</h2>
       <p id="hint">Pick a tower, tap a cell.</p>
       <button id="go">Begin</button>
+      </div>
     </div>
   </div>
 
@@ -790,6 +796,20 @@ let selected = 'node';   // currently-picked tower type for building
 let fitStage = null;
 
 const controls = $('controls');
+
+/** The tower as it stands on the board, small, for its key on the strip. */
+function towerIcon(type) {
+  const cv = document.createElement('canvas'), n = 144;
+  cv.width = cv.height = n;
+  const g = cv.getContext('2d');
+  if (!g) return cv;
+  const r = n / 2 / Math.max(2.1, Art.padRadius(type) * 1.06, Art.GUN_REACH[type] * .9);
+  Art.drawPad(g, type, n / 2, n / 2, r);
+  g.save(); g.translate(n / 2, n / 2); g.rotate(type === 'coil' ? 0 : -Math.PI / 4); if (type !== 'coil') Art.drawArm(g, type, r); g.restore();
+  Art.drawBall(g, type, n / 2, n / 2, r, true);
+  if (type === 'coil') { g.save(); g.translate(n / 2, n / 2); Art.drawArm(g, type, r); g.restore(); }
+  return cv;
+}
 const pickBtns = {};
 for (const key of E.TOWER_KEYS) {
   const T = E.TOWER_TYPES[key];
@@ -800,6 +820,7 @@ for (const key of E.TOWER_KEYS) {
   // `syncPalette` rather than baked in here
   b.innerHTML = `<b style="color:${T.col}">${T.name}</b><span class="cost">${T.cost}</span><span class="blurb">${T.blurb}</span>`;
   b.querySelector('.cost').id = `cost_${key}`;
+  b.append(towerIcon(key));
   b.addEventListener('click', () => {
     // a class you have not earned cannot be selected, so a tap cannot leave the
     // palette pointing at something no cell will accept
@@ -897,6 +918,7 @@ const contBtn = document.createElement('button');
 contBtn.id = 'contWave';
 contBtn.type = 'button';
 contBtn.setAttribute('aria-label', 'Auto-start next wave');
+contBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.4-5.5M19.6 3v4.6H15"/></svg>';
 contBtn.addEventListener('click', () => { continuous = !continuous; syncPalette(); });
 waveRow.append(contBtn);
 
@@ -909,14 +931,25 @@ waveRow.append(contBtn);
 const shopBtn = document.createElement('button');
 shopBtn.id = 'shopBtn';
 shopBtn.type = 'button';
-shopBtn.textContent = '⚒';
+shopBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.6 6.2a4.6 4.6 0 0 1 5.8-1.6l-3 3 .5 2.2 2.2.5 1.6-1.6a4.6 4.6 0 0 1-6.2 5.3l-7 7a2 2 0 0 1-2.9-2.9l7-7a4.6 4.6 0 0 1 2-4.9z" transform="translate(-1.4 -.6)"/></svg>';
 shopBtn.setAttribute('aria-label', 'Purchase upgrades');
 shopBtn.addEventListener('click', () => openShop());
 waveRow.append(shopBtn);
 
-/* The Start button says what it will send: a cube per enemy type in that type's
-   own colour, or the name of one you have not met. It lives in the button
-   because a row of its own would come off the board's height. */
+/* The Start button says what to be ready for: a picture of the three most
+   dangerous types in the wave, or the name of one you have not met. It lives in
+   the button because a row of its own would come off the board's height. It was
+   a coloured square per type until v69, which was twelve squares nobody could
+   read. All drawn once, here, so no wave pays for it. */
+const enemyIcons = Object.fromEntries(E.ENEMY_KEYS.map(type => {
+  const cv = document.createElement('canvas'), n = 96;
+  cv.width = cv.height = n;
+  cv.dataset.enemy = type;
+  const g = cv.getContext('2d');
+  // up and left of centre, to leave room for the side and shadow
+  if (g) Art.drawVehicle(g, type, n * .47, n * .45, n * .74, 0);
+  return [type, cv];
+}));
 let previewed = -1;
 function syncPreview() {
   const n = world.wave + 1;
@@ -924,9 +957,9 @@ function syncPreview() {
   previewed = n;
   const roster = E.waveRoster(n), fresh = roster.find(r => r.isNew && n > 1);
   startBtn.querySelector('.wv').textContent = n === 1 ? 'Start' : (E.isSurgeWave(n) ? 'Surge ' : 'Wave ') + n;
-  startBtn.querySelector('.nx').innerHTML = fresh
-    ? `<em style="color:${E.ENEMY_TYPES[fresh.type].col}">New: ${E.ENEMY_TYPES[fresh.type].name}</em>`
-    : roster.map(r => `<i style="background:${E.ENEMY_TYPES[r.type].col}"></i>`).join('');
+  const nx = startBtn.querySelector('.nx');
+  if (fresh) nx.innerHTML = `<em>New: ${E.ENEMY_TYPES[fresh.type].name}</em>`;
+  else nx.replaceChildren(...E.waveThreats(n).map(t => enemyIcons[t]));
   startBtn.setAttribute('aria-label', `Start wave ${n}: `
     + roster.map(r => `${r.count} ${E.ENEMY_TYPES[r.type].name}`).join(', '));
 }
@@ -1003,7 +1036,6 @@ function syncPalette() {
   ffBtn.textContent = SPEEDS[speedIdx] + '×';
   ffBtn.setAttribute('aria-label', `Fast forward ${SPEEDS[speedIdx]}x`);
   ffBtn.classList.toggle('on', speedIdx > 0);
-  contBtn.textContent = '↻';
   contBtn.classList.toggle('on', continuous);
 }
 
@@ -1450,12 +1482,13 @@ const pause = makeMenu({
   rows: [
     ['Build', 'Pick a tower, tap a cell.'],
     ['Wave', 'The wave button shows what is coming. Tap to send it. Kills pay components.'],
+    ['Next', 'The Wave button pictures the most dangerous enemies on the way, worst first.'],
     ['Early', 'Send the next wave while this one is still arriving and beat it for the bonus shown on the button.'],
     ['Adjust', 'Tap a tower to retarget, move or sell. Drag to move.'],
   ],
   notes: [
     'Anything a Coil slows takes more damage from everything else.',
-    'Towers level by fighting. ⚒ upgrades a whole class, and keeps between runs.',
+    'Towers level by fighting. The wrench upgrades a whole class, and keeps between runs.',
     'Each tower built makes the next one dearer — a crowded board is a dear one.',
     'Sever marks a target: it cannot be healed, and everything else hits it harder.',
     'Holding a circuit on Medium and Hard earns a class and two armory tracks.',
@@ -1569,7 +1602,6 @@ const contBtnEl = document.createElement('button');
 contBtnEl.type = 'button';
 contBtnEl.id = 'keepGoing';
 contBtnEl.textContent = 'Keep going';
-contBtnEl.style.cssText = 'margin-left:8px;background:#1b3038;color:var(--bone)';
 contBtnEl.addEventListener('click', () => {
   contBtnEl.remove();
   world.running = true;
@@ -1661,7 +1693,6 @@ function offerResume() {
   fresh.type = 'button';
   fresh.id = 'freshStart';
   fresh.textContent = 'New run';
-  fresh.style.cssText = 'margin-left:8px;background:#1b3038;color:var(--bone)';
   fresh.addEventListener('click', () => {
     clearRun(GAME_ID);
     fresh.remove();

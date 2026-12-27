@@ -1,0 +1,59 @@
+/* The two front doors, index.html and classics.html. The same page with a
+   different roster, so the look lives here once; each page sets only the colour
+   of its own cards. */
+
+/* no board here, so the page scrolls like a page */
+body{display:block;height:auto;min-height:100%;overflow-y:auto;padding-top:calc(20px + env(safe-area-inset-top,0px))}
+#shell{max-width:760px;margin:0 auto;gap:18px}
+
+header{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:0;min-height:0}
+h1{font-size:clamp(30px,9vw,44px);line-height:1}
+.tag{font-size:12px;color:#b9c7ca}
+.links{display:flex;gap:10px;margin-top:12px}
+.links a{
+  flex:1 1 0;display:flex;align-items:center;justify-content:center;min-height:48px;padding:0 12px;
+  border-radius:var(--btn-radius);background:var(--steel);box-shadow:var(--key);
+  color:var(--bone);font-size:12px;font-weight:600;text-decoration:none;
+}
+.links a:active,.card:not(.locked):active{transform:translateY(2px);filter:brightness(1.08)}
+@media (hover:hover){ .links a:hover{background:#38505a} }
+
+#games{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));list-style:none}
+#games li{display:flex}
+
+/* A card is a plate with a window in it, and the window looks into the game. */
+.card{
+  flex:1;display:flex;flex-direction:column;gap:9px;padding:20px 20px 18px;border-radius:9px;
+  background:var(--plate);box-shadow:var(--edge);color:inherit;text-decoration:none;transition:transform .12s ease-out;
+}
+.card img{
+  display:block;width:100%;height:auto;aspect-ratio:2/1;object-fit:cover;border-radius:5px;margin-bottom:4px;
+  background:var(--well);box-shadow:0 0 0 1px #04080a,0 0 0 3px #3d5058,0 0 0 4px #060a0c;
+}
+.card h2{font-family:'Archivo Black',system-ui,sans-serif;font-size:20px;line-height:1.1;text-transform:uppercase;letter-spacing:-.01em}
+.card .lore{font-size:12.5px;line-height:1.55;color:#c3cfd1}
+.card .how{
+  margin-top:auto;padding:8px 10px;border-radius:5px;background:var(--well);box-shadow:var(--sunk);
+  display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;font-size:11px;font-weight:600;color:var(--pip);
+}
+.card .step{color:var(--dim);font-weight:400}
+.card .best{margin-left:auto;color:var(--dim);font-weight:400}
+.card .best b{color:var(--bone);font-weight:700}
+@media (hover:hover){ .card:not(.locked):hover img{box-shadow:0 0 0 1px #04080a,0 0 0 3px var(--pip),0 0 0 4px #060a0c} }
+.card:focus-visible,.links a:focus-visible{outline:2px solid var(--bone);outline-offset:3px}
+
+/* Locked until the game before it has been played — see shared/unlocks.js.
+   Set back rather than hidden: the name, what opens it and how far along that
+   is all stay readable, and only the window goes dark. */
+.card.locked{cursor:default}
+.card.locked img{filter:grayscale(1) brightness(.42)}
+.card.locked h2,.card.locked .lore{color:var(--dim)}
+.card.locked .how{color:var(--dim)}
+.card .lock{flex-basis:100%;color:var(--bone)}
+.card .meter{display:flex;align-items:center;gap:10px;font-size:11px;color:var(--bone)}
+.card .meter i{flex:1;height:8px;border-radius:3px;background:#050a0c;box-shadow:var(--sunk);overflow:hidden}
+.card .meter b{display:block;height:100%;background:var(--pip)}
+@media (prefers-reduced-motion:reduce){ .links a:active,.card:not(.locked):active{transform:none} }
+
+footer{display:flex;flex-direction:column;gap:6px;text-transform:none;letter-spacing:0;font-size:11px}
+footer b{color:var(--dim);font-weight:400}

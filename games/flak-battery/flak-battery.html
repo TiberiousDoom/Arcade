@@ -21,7 +21,7 @@
 
   #uiBuild{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
   #uiBuild span{display:flex;gap:1px;align-items:center}
-  #uiBuild i{width:3px;height:8px;background:#1b3038;display:inline-block}
+  #uiBuild i{width:3px;height:8px;background:#050a0c;display:inline-block}
   #uiBuild i.on{background:var(--scale)}
   /* Nine branches is 45 marks. On a phone that is noise in a header that
      already carries six readouts, so it goes — the shop is where the tree is
@@ -44,8 +44,8 @@
   }
   #fxbar span{
     font:700 10px/1 'Chivo Mono',monospace;letter-spacing:.08em;text-transform:uppercase;
-    background:rgba(11,20,24,.82);border:1px solid currentColor;border-radius:3px;
-    padding:4px 6px;white-space:nowrap;
+    background:rgba(16,24,27,.88);box-shadow:0 0 0 1px #060a0c,inset 0 1px 0 rgba(255,255,255,.14),inset 3px 0 0 currentColor;border-radius:4px;
+    padding:5px 7px 5px 9px;white-space:nowrap;
   }
 
 /* the streak, and what it has built up to; heat itself is under each gun */
@@ -58,7 +58,7 @@
   #helpPanel .legend i{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
 
   #shop{position:absolute;inset:0;display:none;flex-direction:column;
-    background:rgba(11,20,24,.94);padding:18px 16px;overflow-y:auto;gap:12px}
+    background:var(--plate);padding:18px 16px;overflow-y:auto;gap:12px}
   #shop.on{display:flex}
   /* Title and the two verbs on one line. They were three stacked bands — a
      title row, a rule, then a full-width Next Wave — which cost the top of the
@@ -72,9 +72,9 @@
     flex:0 0 auto;width:auto;margin:0;min-height:44px;padding:10px 12px;
     font-size:10px;letter-spacing:.08em;
   }
-  #shopResearch{background:#16303a;color:#7fb6cf;border:1px solid var(--line)}
-  #shopResearch.on{background:#7fb6cf;color:#06121f;border-color:#7fb6cf}
-  @media (hover: hover) { #shopResearch:hover{background:#1d3d49} }
+  #shopResearch{background:var(--steel);color:#9fd0e6}
+  #shopResearch.on{background:#7fb6cf;color:#06121f;box-shadow:var(--key-down)}
+  @media (hover: hover) { #shopResearch:hover{background:#38505a} }
   @media (max-width:380px){
     /* below this the title starves the two buttons; give it the whole line */
     #shopHead{flex-wrap:wrap}
@@ -144,19 +144,19 @@
   /* The whole bar is what sticks — tabs on top, Next Wave beneath them, one
      background, one `top`. Sticky is on the wrapper rather than on each so the
      two cannot overlap. */
-  #shopBar{position:sticky;top:-16px;z-index:2;background:rgba(11,20,24,.97);
-    padding:6px 0 8px;display:flex;flex-direction:column;gap:6px}
+  #shopBar{position:sticky;top:-18px;z-index:2;background:#26343a;box-shadow:0 1px 0 #060a0c,0 6px 10px -4px rgba(0,0,0,.6);
+    margin:-18px -16px 0;padding:14px 16px 11px;display:flex;flex-direction:column;gap:6px}
   /* The thermal card: one heading over the rows that share the heat gauge. */
   .branchGroup{
-    border:1px solid var(--line);border-radius:5px;
-    padding:7px 8px 3px;margin-bottom:6px;
+    border-radius:6px;background:var(--well);box-shadow:var(--sunk);
+    padding:9px 8px 4px;margin-bottom:6px;
     grid-column:1/-1;
   }
   .branchGroup .groupName{
     margin:0 0 4px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;
     color:var(--dim);font-weight:700;
   }
-  .branchGroup .buyRow{margin-bottom:4px}
+  .branchGroup .buyRow{margin-bottom:4px;background:none;box-shadow:none}
   .branchGroup .buyRow:last-child{margin-bottom:0}
   /* The Refit card holds two blocks that are not buy rows — the barrel purchase
      and the type swap — so they need the same rhythm as the rows above them
@@ -177,19 +177,19 @@
   #shopTabs:empty{display:none}
   #shopTabs.hidden{display:none}
   .tab{flex:1 1 0;min-width:62px;min-height:46px;display:flex;flex-direction:column;
-    align-items:center;justify-content:center;gap:2px;cursor:pointer;border-radius:3px;
-    border:1px solid var(--line);background:#0f2027;color:var(--dim);padding:5px 4px}
+    align-items:center;justify-content:center;gap:2px;cursor:pointer;
+    background:var(--steel);color:#b9c7ca;padding:5px 4px}
   .tab b{font:700 13px/1 'Chivo Mono',monospace;color:var(--tab,var(--bone))}
   .tab span{font-size:8px;letter-spacing:.1em;text-transform:uppercase}
-  .tab.on{border-color:var(--tab,var(--brass));background:#16303a;color:var(--bone)}
+  .tab.on{background:#141e22;color:var(--bone);box-shadow:var(--key-down),inset 0 -3px 0 var(--tab,var(--brass))}
   /* The add-emplacement slot. Dashed, and narrower than a real tab: it is the
      empty space where the next gun goes, not a gun. Kept in the strip rather
      than hidden when unaffordable, so the price is always answerable and the
      strip never reflows out from under a thumb. */
-  .tab.add{flex:0 1 54px;min-width:44px;border-style:dashed;color:var(--dim)}
+  .tab.add{flex:0 1 54px;min-width:44px;color:var(--dim)}
   .tab.add b{color:var(--brass);font-size:17px;line-height:1}
   .tab.add:disabled{opacity:.4;cursor:default}
-  @media (hover: hover) { .tab.add:not(:disabled):hover{border-color:var(--brass);background:#13272f} }
+  @media (hover: hover) { .tab.add:not(:disabled):hover{background:#38505a} }
 
   /* The portrait spans the whole grid: it is the identity of the tab, not one
      card among four. */
@@ -198,17 +198,17 @@
      name or blurb is — a card that reflows per gun reads as a different card. */
   .gunCard{
     grid-column:1/-1;display:grid;grid-template-columns:44% 1fr;gap:10px;
-    border:1px solid var(--line);background:#0b1a20;border-radius:5px;
+    background:var(--well);box-shadow:var(--sunk);border-radius:6px;
     padding:8px;margin-bottom:8px;align-items:start;
   }
-  .gunCard .portrait{grid-column:auto;border:0;background:none;padding:0;margin:0}
-  .gunCard .statBlock{grid-column:auto;min-width:0}
+  .gunCard .portrait{grid-column:auto;box-shadow:none;background:none;padding:0;margin:0}
+  .gunCard .statBlock{grid-column:auto;min-width:0;background:none;box-shadow:none;padding:0}
   @media (max-width:340px){
     /* below this the two columns starve each other; stack rather than squeeze */
     .gunCard{grid-template-columns:1fr}
   }
-  .portrait{grid-column:1/-1;border:1px solid var(--line);background:#0b1a20;
-    border-radius:3px;padding:6px;display:flex;flex-direction:column;gap:4px}
+  .portrait{grid-column:1/-1;background:var(--well);box-shadow:var(--sunk);
+    border-radius:6px;padding:6px;display:flex;flex-direction:column;gap:4px}
   .portrait canvas{width:100%;height:auto;display:block}
   .portrait .caption{display:flex;flex-direction:column;gap:2px;padding:0 4px 2px}
   .portrait .caption b{font-size:12px;letter-spacing:.12em;text-transform:uppercase}
@@ -218,55 +218,55 @@
   /* Shop controls are thumb targets, not cursor targets. These were all sized
      for a mouse: .buy computed to ~28px tall and .chip was 26px square, both
      well under a comfortable tap. */
-  .chip{min-height:34px;padding:8px 10px;border:1px solid var(--line);background:#0f2027;color:var(--dim);
+  .chip{min-height:36px;padding:8px 10px;background:var(--steel);color:var(--bone);
     font:700 10px/1 'Chivo Mono',monospace;letter-spacing:.08em;text-transform:uppercase;
-    cursor:pointer;border-radius:3px}
-  .chip.on{background:var(--scale);color:#06201a;border-color:var(--scale)}
+    cursor:pointer;border-radius:6px}
+  .chip.on{background:var(--scale);color:#06201a;box-shadow:var(--key-down)}
   .chip:disabled{opacity:.5;cursor:default}
   .chip.on:disabled{opacity:1}
-  .branch{border:1px solid var(--line);background:#0f2027;padding:9px 10px;display:flex;flex-direction:column;gap:6px;text-align:left}
+  .branch{border-radius:6px;background:var(--well);box-shadow:var(--sunk);padding:9px 10px;display:flex;flex-direction:column;gap:6px;text-align:left}
   .branch h3{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--bone);font-weight:700}
   /* no min-height: it reserved two lines for every blurb whether or not the
      text needed them, which padded out every card in the grid */
   .branch p{font-size:10px;color:var(--dim);line-height:1.45}
   .pips{display:flex;gap:3px}
-  .pips i{flex:1;height:5px;background:#1b3038;border-radius:1px}
+  .pips i{flex:1;height:5px;background:#24343a;border-radius:1px}
   .pips i.on{background:var(--scale)}
-  .buy{width:100%;min-height:48px;padding:12px 10px;font:700 11px/1 'Chivo Mono',monospace;letter-spacing:.12em;
-    text-transform:uppercase;border:0;cursor:pointer;background:var(--brass);color:#1a1405;border-radius:3px}
+  .buy{width:100%;min-height:48px;padding:12px 6px;font:700 11px/1 'Chivo Mono',monospace;letter-spacing:.06em;
+    text-transform:uppercase;cursor:pointer;background:var(--brass);color:#1a1405;border-radius:6px}
   /* "maxed" and "can't afford yet" are different states and used to look
      identical — the second is temporary, so it keeps a hint of the brass. */
-  .buy:disabled{background:#1b3038;color:#4d6068;cursor:default}
-  .buy.poor:disabled{background:#2a2416;color:#8a7645;border:1px solid #3d3520}
+  .buy:disabled{background:#1a2529;color:#7b8f95;cursor:default}
+  .buy.poor:disabled{background:#2a2416;color:#b39a5c}
   /* A third state, and the reason it needs a look of its own: "maxed" and
      "locked behind research" are both disabled buttons, but one is the end of
      the road and the other is a signpost to the Research tab. Tinted toward
      the research color so the answer is where to go, not that you are done. */
-  .buy.gated:disabled{background:#1a2b33;color:#7fb6cf;border:1px solid #2c4d5c}
+  .buy.gated:disabled{background:#1a2b33;color:#7fb6cf}
   /* Research points are a different currency from scrap and must never be
      mistaken for it, so anything priced in RP is tinted rather than brass. */
   .buy.rp{background:#7fb6cf;color:#08181f}
-  .buy.rp.poor:disabled{background:#17272e;color:#5d8a9d;border:1px solid #274049}
+  .buy.rp.poor:disabled{background:#17272e;color:#7aa9bd}
   /* a tier past what research has opened: visibly a slot, not merely unbought */
-  .pips i.locked{background:#121e24;box-shadow:inset 0 0 0 1px #24363f}
+  .pips i.locked{background:#0b1316;box-shadow:inset 0 0 0 1px #24343a}
   /* the research balance, at the top of the Research tab */
   .rpHead{grid-column:1/-1;display:flex;flex-direction:column;gap:3px;
-    border:1px solid #2c4d5c;border-radius:3px;padding:8px 10px;background:#0d1e25}
+    border-radius:6px;padding:10px;background:var(--well);box-shadow:var(--sunk)}
   .rpHead b{font:700 15px/1 'Chivo Mono',monospace;color:#7fb6cf;letter-spacing:.1em}
   /* A rung of the research ladder that is not open yet. Dim but legible, and
      still card-shaped: it is telling you what the next fifty waves are for, so
      it must not read as a rendering accident. */
-  .branch.locked{opacity:.5;border-style:dashed}
+  .branch.locked{opacity:.55}
   .branch.wide{grid-column:1/-1}
   .lockNote{font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:#7fb6cf}
   .rpHead span{font-size:10px;color:var(--dim);line-height:1.45}
   /* The emplacement overview: one card per mount, the shop's opening view. */
   .empCard{
     grid-column:span 1;display:flex;flex-direction:column;gap:4px;
-    border:1px solid var(--line);border-left:3px solid var(--tab,var(--line));
-    background:#0b1a20;border-radius:3px;padding:6px;cursor:pointer;text-align:left;
+    background:var(--steel);box-shadow:var(--key),inset 0 3px 0 var(--tab,transparent);
+    border-radius:var(--btn-radius);padding:10px 6px 9px;cursor:pointer;text-align:left;
   }
-  @media (hover: hover) { .empCard:hover{background:#10242c;border-color:var(--tab,var(--brass))} }
+  @media (hover: hover) { .empCard:hover{background:#38505a} }
   .empCard canvas{width:100%;height:auto;display:block}
   .empMeta{display:flex;flex-direction:column;gap:2px;padding:0 2px 2px}
   .empMeta b{font-size:11px;letter-spacing:.1em;text-transform:uppercase}
@@ -276,14 +276,13 @@
      not currently firing: it sat wherever the heat happened to be when the shop
      opened, so it read as a progress bar that moved at random and meant
      nothing here. Depth is what the card is actually about. */
-  .empMeta .xpline{height:3px;background:#1b3038;border-radius:1px;overflow:hidden;margin-top:2px}
+  .empMeta .xpline{height:3px;background:#050a0c;border-radius:1px;overflow:hidden;margin-top:2px}
   .empMeta .xpline i{display:block;height:100%;background:var(--accent);transition:width .2s ease-out}
-  .addCard{align-items:center;justify-content:center;border-style:dashed;
-    border-left-style:dashed;min-height:110px;color:var(--dim)}
+  .addCard{align-items:center;justify-content:center;min-height:110px;background:#1f2b30;color:var(--dim)}
   /* what is coming next, above the guns it should be spent on */
-  .scout{grid-column:1/-1;border:1px solid var(--line);border-left:3px solid var(--dim);background:#0b1a20;
-    border-radius:3px;padding:9px 10px;display:flex;flex-direction:column;gap:6px}
-  .scout.set{border-left-color:var(--brass)}
+  .scout{grid-column:1/-1;background:var(--well);box-shadow:var(--sunk),inset 3px 0 0 #5f7a83;
+    border-radius:6px;padding:10px 10px 10px 13px;display:flex;flex-direction:column;gap:6px}
+  .scout.set{box-shadow:var(--sunk),inset 3px 0 0 var(--brass)}
   .scout h3{font-size:13px;letter-spacing:.06em;color:var(--bone);font-weight:700}
   .scout.set h3{color:var(--brass)}
   .scout h3 small{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);font-weight:600;margin-right:6px}
@@ -300,7 +299,7 @@
   .markRow{display:flex;align-items:center;gap:6px;font-size:9px;color:var(--dim);
     letter-spacing:.1em;text-transform:uppercase}
   .markRow .pips{flex:1 1 auto;display:flex;gap:2px}
-  .markRow .pips i{flex:1 1 0;height:4px;background:#1b3038;border-radius:1px}
+  .markRow .pips i{flex:1 1 0;height:4px;background:#24343a;border-radius:1px}
   .markRow .pips i.on{background:#7fb6cf}
   .fitted{font-size:9px;color:var(--dim);letter-spacing:.06em}
 
@@ -370,9 +369,11 @@
     </div>
     <div id="fxbar"></div>
     <div id="banner">
+      <div class="panel">
       <h2>Flak Battery</h2>
       <p id="hint">Drag to aim, hold to fire.</p>
       <button id="go">Begin</button>
+      </div>
     </div>
   </div>
 
@@ -2389,7 +2390,6 @@ addEventListener('pagehide', saveNow);
   const fresh = document.createElement('button');
   fresh.type = 'button';
   fresh.textContent = 'New run';
-  fresh.style.cssText = 'margin-left:8px;background:#1b3038;color:var(--bone)';
   fresh.addEventListener('click', () => {
     clearRun(GAME_ID);
     fresh.remove();

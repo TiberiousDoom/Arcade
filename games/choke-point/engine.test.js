@@ -2061,6 +2061,18 @@ test('waves stop growing and get tougher instead', () => {
   }
 });
 
+test('the wave preview names the worst of what is coming', () => {
+  assert.deepEqual([...E.DANGER].sort(), [...E.ENEMY_KEYS].sort(), 'every enemy has a place in the order');
+  assert.deepEqual(E.waveThreats(1), ['surge']);
+  assert.deepEqual(E.waveThreats(40), ['siege', 'jam', 'dash']);
+  for (let n = 1; n <= 60; n++) {
+    const sent = E.waveRoster(n).map(r => r.type), t = E.waveThreats(n);
+    assert.equal(t.length, Math.min(3, sent.length));
+    assert.ok(t.every(k => sent.includes(k)), `wave ${n} never warns of what is not in it`);
+    assert.equal(t.includes('siege'), sent.includes('siege'), 'a Siege is never left out');
+  }
+});
+
 test('the later enemies take places in a wave rather than adding to it', () => {
   // what changes past wave 14 is the question asked, not the weight of the wave
   const weigh = (n, k) => E.wavePlan(n).reduce((a, g) => a + g.count * E.ENEMY_TYPES[g.type][k], 0);

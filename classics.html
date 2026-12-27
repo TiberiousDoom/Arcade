@@ -11,131 +11,29 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Classics">
 <link rel="stylesheet" href="shared/theme.css">
+<link rel="stylesheet" href="shared/cabinet.css">
 <script type="module" src="shared/pwa.js"></script>
 <style>
-  /* The cabinet is the one page with no board, so it opts out of the
-     fixed-height, overflow-hidden layout the game shells need. */
-  body{
-    display:block;overflow-y:auto;
-    padding-top:calc(28px + env(safe-area-inset-top,0px));
-  }
-  #shell{max-width:760px;margin:0 auto;gap:22px}
-
-  header{align-items:center}
-  .tag{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim)}
-  .crosslink{
-    font-size:11px;letter-spacing:.12em;text-transform:uppercase;
-    color:var(--dim);text-decoration:none;border-bottom:1px solid var(--line);
-    padding-bottom:2px;margin-top:4px;
-  }
-  .crosslink:hover,.crosslink:focus-visible{color:var(--bone);border-color:var(--accent)}
-
-  #games{
-    display:grid;gap:12px;
-    grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
-    list-style:none;
-  }
-
-  .card{
-    display:flex;flex-direction:column;gap:10px;
-    padding:16px;
-    border:1px solid var(--line);
-    background:linear-gradient(160% 120% at 0% 0%, #16303a 0%, var(--deep) 60%, var(--void) 100%);
-    color:inherit;text-decoration:none;
-    transition:border-color .15s, transform .15s;
-  }
-  .card:hover,.card:focus-visible{
-    border-color:var(--pip);
-    transform:translateY(-2px);
-    outline:none;
-  }
-  .card:focus-visible{box-shadow:0 0 0 2px var(--bone)}
-  /* honor the shared reduced-motion rule for the lift, not just transitions */
-  @media (prefers-reduced-motion:reduce){ .card:hover,.card:focus-visible{transform:none} }
-
-  .card svg{width:100%;height:64px;display:block;color:var(--pip)}
-  .card h2{
-    font-family:'Archivo Black',system-ui,sans-serif;
-    font-size:15px;text-transform:uppercase;letter-spacing:-.01em;
-  }
-  /* The cards carried a lore line *and* a rules paragraph. The paragraph
-     restated what the game obviously is, above a `.how` line that already
-     names the control — so it went, and the lore now stands alone. */
-  .card p{font-size:11px;line-height:1.6;color:var(--dim)}
-  /* The cards are ordered as the story runs, not by when the games were built:
-     you play the invasion first, then defend against it twice, then answer it.
-     The lore line says which part of that this is; the step marker says where
-     you are in it. Both are skippable — the `.how` line is what tells you how
-     to play. */
-  .card .lore{
-    font-size:11px;line-height:1.6;color:var(--bone);font-style:italic;
-    border-left:2px solid var(--pip);padding-left:10px;
-  }
-  .card .step{color:var(--pip);opacity:.75;letter-spacing:.14em}
-  .card .how{
-    font-size:9px;letter-spacing:.14em;text-transform:uppercase;
-    color:var(--pip);margin-top:auto;padding-top:4px;
-    display:flex;justify-content:space-between;gap:10px;align-items:baseline;
-  }
-  .card .best{color:var(--dim);letter-spacing:.08em}
-  .card .best b{color:var(--bone);font-weight:600}
-
-  /* Locked until the game before it has been played — see shared/unlocks.js.
-     Set back rather than hidden or faded out: the name, what opens it and how
-     far along that is must all stay readable, so only the art is dimmed and
-     the border goes dashed. */
-  .card.locked{cursor:default;border-style:dashed;background:var(--void)}
-  .card.locked svg{opacity:.3;filter:grayscale(1)}
-  .card.locked h2,.card.locked .lore{color:var(--dim)}
-  .card.locked .lore{border-left-color:var(--line)}
-  .card.locked:hover,.card.locked:focus-visible{transform:none;border-color:var(--line)}
-  .card .lock{color:var(--bone);letter-spacing:.08em;text-align:right}
-  .card .meter{display:flex;align-items:center;gap:10px;font-size:10px;
-    letter-spacing:.12em;text-transform:uppercase;color:var(--bone)}
-  .card .meter i{flex:1;height:6px;background:var(--line);overflow:hidden}
-  .card .meter b{display:block;height:100%;background:var(--pip)}
-
-  /* The art on an open card moves a little, the way its game does. */
-  .card:not(.locked) .march{animation:march 2.4s steps(1) infinite}
-  .card:not(.locked) .flow{stroke-dasharray:7 6;animation:flow 1.1s linear infinite}
-  .card:not(.locked) .bob{animation:bob 1.9s ease-in-out infinite}
-  .card:not(.locked) .pulse{animation:pulse 1.7s ease-out infinite;transform-box:fill-box;transform-origin:center}
-  .card:not(.locked) .blink{animation:blink 1.3s steps(1) infinite}
-  @keyframes march{25%{transform:translateX(5px)}50%{transform:translate(5px,3px)}75%{transform:translate(0,3px)}}
-  @keyframes flow{to{stroke-dashoffset:-26}}
-  @keyframes bob{50%{transform:translate(9px,-4px)}}
-  @keyframes pulse{0%{transform:scale(.4);opacity:1}70%{transform:scale(1.35);opacity:.15}100%{transform:scale(1.35);opacity:0}}
-  @keyframes blink{50%{opacity:.25}}
-  @media (prefers-reduced-motion:reduce){ .card svg *{animation:none !important;stroke-dasharray:none !important} }
-
-  /* each card tints itself with the accent of the game it opens */
-  .card.hull-breach{--pip:#3fae8f}
+  /* each card is tinted with the accent of the game it opens */
   .card.feedline{--pip:#5fc9a4}
+  .card.hull-breach{--pip:#e0b83a}
   .card.airburst{--pip:#7fd0e6}
   .card.shield-wall{--pip:#6fd08a}
   .card.bulkhead{--pip:#ffb347}
-
-  footer{display:flex;flex-direction:column;gap:6px;text-transform:none;letter-spacing:.04em}
-  footer b{color:var(--dim);font-weight:400}
 </style>
 
 <div id="shell">
   <header>
     <h1>Class<span>ics</span></h1>
     <div class="tag">Pick up, play, stop</div>
-    <a class="crosslink" href="index.html">The invasion &rarr;</a>
-
+    <nav class="links"><a href="index.html">The invasion</a></nav>
   </header>
 
   <nav>
     <ul id="games">
       <li>
         <a class="card feedline" href="games/feedline/feedline.html">
-          <svg viewBox="0 0 120 40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5">
-            <path class="flow" d="M14 30h18v-14h18v14h18v-8h14" stroke-linecap="round" stroke-linejoin="round"/>
-            <rect x="80" y="16" width="9" height="9" fill="currentColor" stroke="none"/>
-            <circle class="blink" cx="102" cy="12" r="4" fill="currentColor" stroke="none"/>
-          </svg>
+          <img src="shared/cards/feedline.webp" alt="" width="760" height="380">
           <h2>Feedline</h2>
           <p class="lore">One line, one life, and it only ever gets longer.</p>
           <span class="how"><span class="step">1 / 5</span>Swipe or arrows</span>
@@ -143,14 +41,7 @@
       </li>
       <li>
         <a class="card hull-breach" href="games/hull-breach/hull-breach.html">
-          <svg viewBox="0 0 120 40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5">
-            <rect x="12" y="6" width="22" height="7"/><rect x="38" y="6" width="22" height="7"/>
-            <rect x="64" y="6" width="22" height="7"/><rect x="90" y="6" width="18" height="7"/>
-            <rect x="12" y="17" width="22" height="7"/><rect x="38" y="17" width="22" height="7"/>
-            <rect x="64" y="17" width="22" height="7"/>
-            <circle class="bob" cx="68" cy="31" r="3" fill="currentColor"/>
-            <path d="M40 36h20" stroke-linecap="round" stroke-width="4"/>
-          </svg>
+          <img src="shared/cards/hull-breach.webp" alt="" width="760" height="380">
           <h2>Hull Breach</h2>
           <p class="lore">The wall is layered, the ball is fast, and the angle is entirely yours.</p>
           <span class="how"><span class="step">2 / 5</span>Slide to steer</span>
@@ -158,13 +49,7 @@
       </li>
       <li>
         <a class="card airburst" href="games/airburst/airburst.html">
-          <svg viewBox="0 0 120 40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5">
-            <path class="flow" d="M30 2L52 24M92 2L77.5 13.6" stroke-linecap="round" stroke-width="1.5"/>
-            <rect x="49" y="21" width="6" height="6" fill="currentColor" stroke="none"/>
-            <circle class="pulse" cx="72" cy="18" r="7"/>
-            <path d="M8 37h104" stroke-linecap="round"/>
-            <path d="M22 37a6 6 0 0 1 12 0M54 37a6 6 0 0 1 12 0M86 37a6 6 0 0 1 12 0"/>
-          </svg>
+          <img src="shared/cards/airburst.webp" alt="" width="760" height="380">
           <h2>Airburst</h2>
           <p class="lore">Six cities, three batteries, and whatever you can catch before it lands.</p>
           <span class="how"><span class="step">3 / 5</span>Tap the sky</span>
@@ -172,15 +57,7 @@
       </li>
       <li>
         <a class="card shield-wall" href="games/shield-wall/shield-wall.html">
-          <svg viewBox="0 0 120 40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5">
-            <g class="march"><rect x="22" y="3" width="6" height="6"/><rect x="40" y="3" width="6" height="6"/>
-            <rect x="58" y="3" width="6" height="6"/><rect x="76" y="3" width="6" height="6"/>
-            <rect x="31" y="13" width="6" height="6"/><rect x="49" y="13" width="6" height="6"/>
-            <rect x="67" y="13" width="6" height="6"/><rect x="85" y="13" width="6" height="6"/></g>
-            <path d="M14 33v-5l3-3h12l3 3v5h-5v-3h-8v3zM88 33v-5l3-3h12l3 3v5h-5v-3h-8v3z" fill="currentColor" stroke="none"/>
-            <path class="flow" d="M60 31v-7" stroke-linecap="round" stroke-width="1.5"/>
-            <path d="M52 37a8 8 0 0 1 16 0"/>
-          </svg>
+          <img src="shared/cards/shield-wall.webp" alt="" width="760" height="380">
           <h2>Shield Wall</h2>
           <p class="lore">They come down in ranks, and the bunkers will not last.</p>
           <span class="how"><span class="step">4 / 5</span>Stick and fire</span>
@@ -188,11 +65,7 @@
       </li>
       <li>
         <a class="card bulkhead" href="games/bulkhead/bulkhead.html">
-          <svg viewBox="0 0 120 40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round">
-            <path class="bob" d="M52 3h18v6h-6v6h-6V9h-6z"/>
-            <path d="M18 35V23h6v6h12v6zM42 35v-6h18v6zM72 35v-6h6v-6h6v6h12v6z"/>
-            <path class="flow" d="M14 38.5h92" stroke-linecap="round" stroke-width="1.5"/>
-          </svg>
+          <img src="shared/cards/bulkhead.webp" alt="" width="760" height="380">
           <h2>Bulkhead</h2>
           <p class="lore">The hull is open to the sea. Close it one section at a time.</p>
           <span class="how"><span class="step">5 / 5</span>Drag, tap, flick</span>
