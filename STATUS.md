@@ -27,9 +27,11 @@ Serve the repo first — the shells use ES modules, so `file://` won't work:
 
 ## v78 — The ball is part of the gun (2027-01-01)
 
-From the phone: the spheres looked disconnected, sitting in front of the gun. They were: each gun was a mount, an arm and then a whole ball laid over both. Now the barrel comes out through an armoured port in the ball, and the ball sits in a steel cradle hinged to the mount (`drawPort`, `drawCradle`). The middle gun's searchlight moved on to the cradle so it does not cover the port. An overheated gun has a red edge and a red port. The railgun's windows moved down, clear of the cradle. Menu card retaken. Drawing only.
+From the phone: the spheres looked disconnected, sitting in front of the gun. They were: each gun was a mount, an arm and then a whole ball laid over both. Now a solid steel socket bolted to the ball grips the barrel (`drawSocket`), and the ball sits in a cradle hinged to the mount (`drawCradle`). A first version had the barrel coming out of an opening; the feedback was to close it up and make it a socket, not a hole. A test checks that nothing shows through.
 
-Seen in the same screenshot, not changed: in the shop, the power-up badges (Shield, Pierce) cover part of the last gun's card.
+The middle gun's searchlight moved on to the cradle. An overheated gun has a red edge and a red lip on its socket. The railgun's windows moved down, clear of the cradle. Menu card retaken. Drawing only.
+
+From the same screenshot: the power-up badges (Shield, Pierce) covered part of the last gun's card in the shop. They have a row of their own there now, above the cards.
 
 ## v77 — The red dots are an alarm (2027-01-01)
 

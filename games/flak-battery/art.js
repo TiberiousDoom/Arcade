@@ -82,8 +82,8 @@ export function drawMote(g, s, health = 1, flash = false) {
 
    Side on. The origin is the ball's centre and one unit its radius. Three
    layers, because only the middle one moves: the mount with its ammunition, the
-   arm that turns and kicks, and the ball in its cradle. The arm is drawn once
-   more over the ball, clipped to where it leaves the port. */
+   arm that turns and kicks, and the ball in its cradle, with the socket over
+   both that grips the barrel. */
 const dark = '#39444e';
 const leg = (g, x, y) => { seam(g, [[0, .3], [x, y]], '#05080b', .46); seam(g, [[0, .3], [x, y]], '#59656f', .32); seam(g, [[0, .24], [x, y - .07]], '#a9b6c0', .07); box(g, x - .38, y - .06, .76, .2, '#2b343c'); box(g, x - .38, y - .06, .76, .05, '#96a3ad'); };
 /* A round standing on its base: `w` is the bore it was made for. */
@@ -179,21 +179,31 @@ export function drawArm(g, type, r, offs = [], kit) {
   g.restore();
 }
 /* What makes the ball part of the gun rather than a bead laid over it (v78):
-   the barrel comes out through a port in its face, and it sits down inside a
-   cradle bolted to the mount. `bore` is half the width of what comes through. */
-const PORT_X = .46;
-const BORE = { standard: .4, auto: .34, rail: .52, mortar: .56, ion: .36 };
-const KIT_BORE = { heavy: .5, scatter: .48, slug: .6, wide: .66 };
-const boreOf = (type, kit) => KIT_BORE[kit] || BORE[type];
-/** The port: an armoured rim round a dark hole, pointing along +x. The rim goes
- *  red while the gun is locked. */
-function drawPort(g, r, bore, locked) {
+   the barrel is gripped by a steel socket bolted to the ball, and the ball sits
+   down inside a cradle on the mount. The socket is solid and drawn over the
+   barrel's root, so it never reads as a hole. `GRIP` is half the barrel's width
+   where it leaves the socket, coils included. */
+const GRIP = { standard: .44, auto: .4, rail: .64, mortar: .62, ion: .6 };
+const KIT_GRIP = { heavy: .57, scatter: .52, spin: .55, lance: .58, slug: .8, wide: .8 };
+const gripOf = (type, kit) => KIT_GRIP[kit] || GRIP[type];
+/** The socket, pointing along +x: a flange on the ball, a tapering cup, and a
+ *  lip round the barrel. The lip goes red while the gun is locked. */
+function drawSocket(g, r, grip, locked) {
   g.save(); g.scale(r, r);
-  const oval = (rx, ry, f) => { g.beginPath(); g.ellipse(PORT_X, 0, rx, ry, 0, 0, TAU); g.fillStyle = f; g.fill(); };
-  g.beginPath(); g.arc(0, 0, 1, 0, TAU); g.clip();
-  oval(.42, bore + .3, 'rgba(4,7,10,.55)');
-  oval(.35, bore + .23, locked ? '#ff4a32' : lg(g, 0, -bore - .2, 0, bore + .2, '#c3ccd4', '#6c7883', '#262e35'));
-  oval(.25, bore + .11, '#05080b');
+  const foot = Math.min(.93, grip + .2), lip = grip + .08;
+  // one slice of the cup, rounded towards us at both ends because it is a ring
+  const slice = (x0, h0, x1, h1, f, c = .17) => {
+    g.beginPath(); g.ellipse(x0, 0, c, h0, 0, Math.PI / 2, Math.PI * 1.5); g.lineTo(x1, -h1);
+    g.ellipse(x1, 0, c * .55, h1, 0, Math.PI * 1.5, Math.PI / 2, true); g.closePath(); g.fillStyle = f; g.fill();
+  };
+  const steel = (h, k = 0) => lg(g, 0, -h, 0, h, mix('#8b98a3', '#05080c', k), mix('#e6ebee', '#05080c', k), mix('#7b8893', '#05080c', k), mix('#39444e', '#05080c', k), mix('#1c242b', '#05080c', k));
+  g.save(); g.beginPath(); g.arc(0, 0, 1, 0, TAU); g.clip();
+  slice(.38, foot + .09, 1, foot + .09, 'rgba(4,7,10,.5)', .24);       // its shade on the ball
+  g.restore();
+  slice(.42, foot + .03, .62, foot + .03 - .06, '#05080b'); slice(.44, foot, .6, foot - .05, steel(foot, .18));      // flange
+  slice(.6, foot - .07, 1.04, lip + .03, '#05080b'); slice(.62, foot - .1, 1.02, lip, steel(foot, 0));               // cup
+  slice(1, lip + .07, 1.2, lip + .07, '#05080b', .12); slice(1.02, lip + .04, 1.18, lip + .04, locked ? '#ff4a32' : steel(lip, .1), .12);   // lip
+  for (const k of [-.72, -.26, .26, .72]) { const x = .44 - .17 * Math.sqrt(1 - k * k) + .08; disc(g, x, k * foot, .05, '#05080b'); disc(g, x, k * foot, .034, '#dfe5e9'); }
   g.restore();
 }
 /** The cradle: a steel cup round the lower half, hinged at both sides. */
@@ -235,18 +245,12 @@ export function drawGun(g, type, r, a, offs = [], { put, locked = false, kick = 
   lay(`mount:${n}`, r * 3.2, c => drawMount(c, type, r, n, kit));
   if (type === 'auto') drawBelt(g, r, a);
   g.save(); g.rotate(a); g.scale(1, up); g.translate(-kick * r * .5, 0);   // keep the light on top
-  const mine = offs.map(o => o * up), arm = () => lay(`arm:${mine}`, r * 5.8, c => drawArm(c, type, r, mine, kit));
-  arm();
+  const mine = offs.map(o => o * up);
+  lay(`arm:${mine}`, r * 5.8, c => drawArm(c, type, r, mine, kit));
   g.restore();
   lay(`ball:${locked ? 1 : 0}`, r * 1.8, c => drawGunBall(c, type, r, locked));
-  // the same arm again, only where it leaves the port, so the ball is round it
-  const bore = boreOf(type, kit);
-  g.save(); g.rotate(a); g.scale(1, up);
-  lay(`port:${locked ? 1 : 0}`, r * 1.2, c => drawPort(c, r, bore, locked));
-  g.beginPath(); g.ellipse(PORT_X * r, 0, .25 * r, (bore + .11) * r, 0, Math.PI / 2, Math.PI * 1.5);
-  g.lineTo(1.25 * r, -(bore + .11) * r); g.lineTo(1.25 * r, (bore + .11) * r); g.closePath(); g.clip();
-  g.translate(-kick * r * .5, 0);
-  arm();
+  g.save(); g.rotate(a); g.scale(1, up);       // fixed to the ball, so the barrel slides in it
+  lay(`socket:${locked ? 1 : 0}`, r * 1.4, c => drawSocket(c, r, gripOf(type, kit), locked));
   g.restore();
 }
 
