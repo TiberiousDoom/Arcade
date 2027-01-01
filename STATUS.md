@@ -1,6 +1,6 @@
 # STATUS
 
-Last updated: 2027-01-01 (v75 — the same words and layout in every game)
+Last updated: 2027-01-01 (v76 — the last two mismatched panels)
 
 ## Read this first
 
@@ -25,6 +25,12 @@ Serve the repo first — the shells use ES modules, so `file://` won't work:
 
 **All tests pass** — run them with `node --test games/*/engine.test.js shared/*.test.js` (logic) and `node --test games/*/render-test.mjs games/*/resume-test.mjs shared/*-test.mjs` (shells and cabinets, after `npm install --no-save jsdom canvas`). The counts move every build, so they are in each build's notes rather than here.
 
+## v76 — The last two mismatched panels (2027-01-01)
+
+- Every "Resume run?" panel says "You left off at wave and score", lit in the game's own colour (`resumeHtml` in `shared/resume.js`). Choke Point had shown the wave and score with no sentence, and Flak Battery's were unlit.
+- Flak Battery's start hint reads the same after turning a resume down.
+- `shared/menu.test.js` checks both in every game with saves.
+
 ## v75 — The same words and layout in every game (2027-01-01)
 
 Asked for after v74: look over all seven games for the same kind of mismatch. Menus and wording only; no rule or number changed.
@@ -37,7 +43,7 @@ Asked for after v74: look over all seven games for the same kind of mismatch. Me
 - Choke Point's help no longer explains the wave button twice, its settings have a heading, and 4 on a keyboard picks Sever.
 - Feedline's Swipe / D-pad choice is two keys.
 
-Seen and left alone: the "Resume run?" panel words its line differently in Choke Point, and Flak Battery's start hint changes order after declining a resume.
+Two mismatches were seen and left for v76.
 
 New tests: `shared/menu.test.js` (each game's switches against what its source reads, and the end screen words) and `shared/menu-test.mjs` (the real menus).
 
