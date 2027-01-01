@@ -1,24 +1,24 @@
-# Device test checklist — build v79
+# Device test checklist — build v80
 
 For a real phone, via **https://tiberiousdoom.github.io/Arcade/**. These are the
 questions a desk cannot answer — thumb reach, legibility at real size, frame
 rate, and whether the balance numbers are any good. Every item here was
 reviewed only at a desk, through node-canvas or a desktop browser.
 
-Rewritten 2026-10-13 for v49, updated for v79. The v22 checklist it replaces had sat for 27
+Rewritten 2026-10-13 for v49, updated for v80. The v22 checklist it replaces had sat for 27
 builds; the items it asked about have since been answered in feedback rounds,
 superseded by later builds, or carried forward below. When a section is
 settled, record the outcome in STATUS.md and delete the section.
 
 ---
 
-## 0. First: confirm you're on v79
+## 0. First: confirm you're on v80
 
 The service worker serves cache-first, so a phone keeps running an old build
 until the new worker takes over, and every observation below would then be
 about the wrong code.
 
-- [ ] Open any game's menu and check the bottom line reads **Arcade v79**.
+- [ ] Open any game's menu and check the bottom line reads **Arcade v80**.
 - [ ] If it doesn't: fully close the app, reopen, and reload once more. The
       first load installs the new worker, the second reads from it.
 
@@ -27,6 +27,7 @@ about the wrong code.
 ## 0a00000. Choke Point's shots (v79)
 
 - [ ] Do shots come out of the barrels on every tower, and can you see Node swap between its two?
+- [ ] Can you read a Wide field Coil's level at a glance (v80)?
 
 ## 0a0000. The guns (v78)
 
