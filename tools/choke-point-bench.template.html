@@ -134,7 +134,7 @@ function close(host, name, paint) {
   f.append(c, name); $(host).append(f);
 }
 for (const k of E.TOWER_KEYS) close('kt', E.TOWER_TYPES[k].name, g => { const r = 30; Art.drawPad(g, k, 0, 0, r);
-  const arm = () => { g.save(); g.rotate(-.5); Art.drawArm(g, k, r); g.restore(); };
+  const arm = () => { g.save(); if (k !== 'coil') g.rotate(-.5); Art.drawArm(g, k, r); g.restore(); };
   if (k !== 'coil') arm(); Art.drawBall(g, k, 0, 0, r, true); if (k === 'coil') arm(); });
 for (const k of E.ENEMY_KEYS) close('kv', E.ENEMY_TYPES[k].name, g => Art.drawVehicle(g, k, -6, -6, 72));
 stage();

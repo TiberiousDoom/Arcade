@@ -729,8 +729,7 @@ function fireFrom(tower, at) {
   const a = Math.atan2(at[0].y - cy, at[0].x - cx), cos = Math.cos(a), sin = Math.sin(a);
   const ends = Art.muzzles(tower.type, tower.kit);
   if (!ends) return at.map(p => {            // a Coil: the near side of its ring
-    const b = Math.atan2(p.y - cy, p.x - cx), [w, h] = Art.RING;
-    const k = r * w * h / Math.hypot(h * Math.cos(b), w * Math.sin(b));
+    const b = Math.atan2(p.y - cy, p.x - cx), k = r * Art.RING;
     return { x: cx + Math.cos(b) * k, y: cy + Math.sin(b) * k };
   });
   aimAngle.set(key, a); barrelOut.set(key, 1); fireHold.set(key, FIRE_HOLD);
@@ -2223,15 +2222,16 @@ function drawTower(t) {
     ctx.restore();
   };
   if (t.type !== 'coil') arm();
+  else blit(name + ':arm', half, cx, cy, g => Art.drawArm(g, 'coil', r, t.kit));   // windings, which never turn
   blit(t.type + ':ball', half, cx, cy, g => Art.drawBall(g, t.type, 0, 0, r, false));
   if (out > .01) {
     ctx.globalAlpha = out;
     blit(t.type + ':lit', half, cx, cy, g => Art.drawBall(g, t.type, 0, 0, r, true));
     ctx.globalAlpha = 1;
   }
-  if (t.type === 'coil') {                           // its rings go round the ball
-    ctx.globalAlpha = .55 + .45 * out;
-    blit(name + ':arm', half, cx, cy, g => Art.drawArm(g, 'coil', r, t.kit));
+  if (t.type === 'coil' && out > .01) {              // awake, its field glows over all of it
+    ctx.globalAlpha = out;
+    blit(name + ':field', half, cx, cy, g => Art.drawField(g, r, t.kit));
     ctx.globalAlpha = 1;
   }
 

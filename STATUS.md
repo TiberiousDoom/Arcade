@@ -34,6 +34,8 @@ From the phone: shots did not start at the ends of the barrels, and Node should 
 - A Breaker's round still flies from its tower's middle in the engine, so balance is untouched. It is drawn leaving the barrel, and the offset is gone when it lands.
 - A Coil has no barrel. Its arc leaves the outer ring.
 
+The Coil's rings were flattened ovals across the front of the ball, held up by nothing, on a board seen from straight above. They are round windings about the ball now, clamped to the base, like the field guide's model. They stay solid at rest and only the glow fades.
+
 ## v78 — The ball is part of the gun (2027-01-01)
 
 From the phone: the spheres looked disconnected, sitting in front of the gun. They were: each gun was a mount, an arm and then a whole ball laid over both. Now a solid steel socket bolted to the ball grips the barrel (`drawSocket`), and the ball sits in a cradle hinged to the mount (`drawCradle`). A first version had the barrel coming out of an opening; the feedback was to close it up and make it a socket, not a hole. A test checks that nothing shows through.
