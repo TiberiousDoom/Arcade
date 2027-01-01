@@ -251,7 +251,10 @@
   /* Research points are a different currency from scrap and must never be
      mistaken for it, so anything priced in RP is tinted rather than brass. */
   .buy.rp{background:#7fb6cf;color:#08181f}
-  .buy.rp.poor:disabled{background:#17272e;color:#7aa9bd}
+  /* finished: nothing to press, so it lies flat and unlit */
+  .rung .buy.rp:disabled{background:#1a2529;color:#7b8f95}
+  .rung .buy.rp.gated:disabled{background:#1a2b33;color:#7fb6cf}
+  .buy.rp.poor:disabled,.rung .buy.rp.poor:disabled{background:#17272e;color:#7aa9bd}
   /* a tier past what research has opened: visibly a slot, not merely unbought */
   .pips i.locked{background:#0b1316;box-shadow:inset 0 0 0 1px #24343a}
   /* the research balance, at the top of the Research tab */
@@ -295,18 +298,23 @@
   .scout .craft{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:var(--bone)}
   .scout .craft i{display:inline-block;width:9px;height:9px;margin-right:5px}
   .starts{display:flex;flex-wrap:wrap;gap:6px}
-  .starts .chip{min-height:44px;min-width:64px}
+  .starts .chip{min-height:44px;flex:1 1 50px;min-width:50px;max-width:64px;padding-inline:4px}
   .addCard b{font-size:22px;color:var(--brass);line-height:1}
   .addCard .cost{color:var(--brass)}
   .addCard:disabled{opacity:.4;cursor:default}
 
-  /* a gun type's permanent marks, on its research card */
-  .markRow{display:flex;align-items:center;gap:6px;font-size:9px;color:var(--dim);
-    letter-spacing:.1em;text-transform:uppercase}
-  .markRow .pips{flex:1 1 auto;display:flex;gap:2px}
-  .markRow .pips i{flex:1 1 0;height:4px;background:#24343a;border-radius:1px}
-  .markRow .pips i.on{background:#7fb6cf}
-  .fitted{font-size:9px;color:var(--dim);letter-spacing:.06em}
+  /* A card on the research screen. Text keeps room for its longest line count
+     and the rest sits on the floor of the card, so bars and buttons line up
+     from card to card. */
+  #battery p,.rpHead span{font-size:11px;line-height:1.45;color:#a3b7bd}
+  #battery .scout,.rpHead{padding:10px 10px 10px 13px}
+  #battery .scout h3,.rpHead b{font-size:13px;line-height:1.2;letter-spacing:.06em}
+  #battery .rpHead{box-shadow:var(--sunk),inset 3px 0 0 #7fb6cf}
+  .rung p{min-height:4.35em}
+  .rung .level{margin-top:auto;display:flex;align-items:center;gap:8px;font-size:9px;color:var(--dim);letter-spacing:.08em;text-transform:uppercase}
+  .rung .level span{flex:0 0 58px;white-space:nowrap}
+  .rung .pips{flex:1}
+  .rung .pips i.on{background:#7fb6cf}
 
   /* The resolved stat block on a mount's own tab. Two columns, fixed — it used
      to be an auto-fit grid of alternating dt/dd, so the column count floated
@@ -1462,147 +1470,86 @@ function renderRetrofit(gun) {
    in the tab strip (buying a mount is a thing you do *to the strip*, so it
    reads better as part of it), and barrels went onto each mount's own tab when
    they became per-emplacement. */
-/** A card that is not open yet: what it is, and the wave that opens it.
+/** Every card on the research screen, so they cannot drift apart: a title, what
+ *  it does, how far it has got, and one button. `verb` is what buying does;
+ *  the price follows it whether or not the player can pay. `wave` makes it a
+ *  rung that is not open yet.
  *
- *  Shown rather than hidden, deliberately. A locked rung tells a player what
- *  the next waves are *for*, which is the whole reason the ladder exists;
- *  hiding them would make research look finished long before it is. */
-function lockedCard(title, wave, note) {
+ *  Locked rungs are shown rather than hidden, deliberately: one tells a player
+ *  what the next waves are *for*, which is the whole reason the ladder exists. */
+function researchCard({ name, col, text, status, level, max, verb, cost, wave, buy }) {
   const el = document.createElement('div');
-  el.className = 'branch locked';
+  el.className = 'branch rung' + (wave ? ' locked' : '');
+  const pips = Array.from({ length: max }, (_, i) => `<i class="${i < level ? 'on' : ''}"></i>`).join('');
   el.innerHTML =
-    `<h3>${title}</h3>` +
-    (note ? `<p>${note}</p>` : '') +
-    `<p class="lockNote">Opens at wave ${wave}.</p>`;
+    `<h3${col ? ` style="color:${col}"` : ''}>${name}</h3>` +
+    `<p>${text}</p>` +
+    `<div class="level"><span>${status}</span><div class="pips">${pips}</div></div>`;
   const btn = document.createElement('button');
-  btn.className = 'buy rp gated';
-  btn.textContent = `Wave ${wave}`;
-  btn.disabled = true;
+  const done = !wave && cost === null, poor = !wave && !done && world.research.points < cost;
+  btn.className = 'buy rp' + (wave ? ' gated' : poor ? ' poor' : '');
+  btn.textContent = wave ? `Opens at wave ${wave}` : done ? 'Complete' : `${verb} · ${cost} RP`;
+  btn.disabled = !!wave || done || poor;
+  if (!wave && !done) btn.addEventListener('click', () => buyResearch(buy));
   el.appendChild(btn);
   return el;
 }
 
-/** One gun type's research card: learn it, or mark it if it is already known.
- *  `standard` is the special case — never learned, always markable. */
-function gunResearchCard(type) {
-  const G = E.GUN_TYPES[type];
-  const known = type === 'standard' || world.research.guns[type];
-  const cost = E.gunResearchCost(world, type);
-
-  const el = document.createElement('div');
-  el.className = 'branch';
-  el.innerHTML =
-    `<h3 style="color:${G.col}">${G.name}</h3>` +
-    `<p>${type === 'standard' ? 'The gun every run starts with.' : gunBlurb(type)}</p>`;
-
-  const btn = document.createElement('button');
-  btn.className = 'buy rp';
-
-  if (!known) {
-    const afford = world.research.points >= cost;
-    btn.className += afford ? '' : ' poor';
-    btn.textContent = afford ? `Research · ${cost} RP` : `${cost} RP`;
-    btn.disabled = !afford;
-    btn.addEventListener('click', () => { buyResearch(() => E.researchGun(world, type)); });
-    el.appendChild(btn);
-    return el;
-  }
-
-  /* A learned type is *fitted* from the mount's own tab, not from here — the
-     chips that used to live here were the only place the shop said which mount
-     it meant, and with per-emplacement upgrades that job belongs to the tabs.
-     What it gets instead is **marks**: a permanent raise to the type's base
-     line, on every mount that carries it and in every run after, so research
-     past the last unlock has somewhere to go. */
-  const on = world.battery.guns.filter(g => g.type === type).length;
-  const mCost = E.markCost(world, type);
-  const have = world.research.marks[type] || 0;
-  const pips = Array.from({ length: E.MAX_MARK }, (_, i) =>
-    `<i class="${i < have ? 'on' : ''}"></i>`).join('');
-  el.insertAdjacentHTML('beforeend',
-    `<div class="markRow"><span>Mark ${have}</span><span class="pips">${pips}</span></div>` +
-    `<p class="fitted">${on ? `Fitted on ${on}` : 'Not fitted'}</p>`);
-  if (mCost === null) {
-    btn.textContent = 'Research Completed';
-    btn.disabled = true;
-  } else {
-    const afford = world.research.points >= mCost;
-    btn.className += afford ? '' : ' poor';
-    btn.textContent = afford ? `Mark ${have + 1} · ${mCost} RP` : `${mCost} RP`;
-    btn.disabled = !afford;
-    btn.addEventListener('click', () => { buyResearch(() => E.researchMark(world, type)); });
-  }
-  el.appendChild(btn);
-  return el;
+/** A gun: learn it, then mark it. Marks are a permanent raise to the type's
+ *  base line, on every mount that carries it and in every run after. The
+ *  standard cannon is never learned, always markable. Fitting one is done on
+ *  the mount's own page, not here. */
+function gunResearchCard(type, wave) {
+  const G = E.GUN_TYPES[type], first = type === 'standard';
+  const known = first || world.research.guns[type];
+  const level = world.research.marks[type] || 0;
+  return researchCard({
+    name: G.name, col: G.col, wave, level, max: E.MAX_MARK,
+    text: gunBlurb(type),
+    status: known ? `Mark ${level}` : 'Not owned',
+    verb: known ? `Mark ${level + 1}` : 'Research',
+    cost: known ? E.markCost(world, type) : E.gunResearchCost(world, type),
+    buy: () => known ? E.researchMark(world, type) : E.researchGun(world, type),
+  });
 }
 
-/** Convergence: fire control for the whole battery, not a per-gun tier.
- *
- *  It was one of the nine scrap branches, which never made sense — the guns
- *  share a single focal point, so the engine read the *best* convergence on the
- *  battery and every other mount's purchase did nothing. One permanent track,
- *  bought once, applying to every emplacement including ones built later. */
-function convergeCard() {
+/** Scrap in hand at the start of every run: the first rung, so the first thing
+ *  research buys is felt in the very next run. */
+function storesCard(wave) {
+  const level = E.storesLevel(world);
+  return researchCard({
+    name: 'Field stores', wave, level, max: E.STORES_RP.length,
+    text: `Start every run with ${E.STORES_SCRAP} more scrap per level.`,
+    status: `Level ${level}`, verb: `Level ${level + 1}`,
+    cost: E.storesCost(world), buy: () => E.researchStores(world),
+  });
+}
+
+/** Convergence: fire control for the whole battery, not a per-gun tier. One
+ *  permanent track, applying to every emplacement including ones built later. */
+function convergeCard(wave) {
   const level = E.convergeLevel(world);
-  const cost = E.convergeCost(world);
-  const el = document.createElement('div');
-  el.className = 'branch';
-  const pips = Array.from({ length: E.CONV_MAX }, (_, i) =>
-    `<i class="${i < level ? 'on' : ''}"></i>`).join('');
-  el.innerHTML =
-    `<h3>Convergence</h3>` +
-    `<div class="pips">${pips}</div>` +
-    `<p>How far in the battery's fire will follow a command ship. ` +
-    `${level ? `Now closes to ${Math.round(E.focusFloor(world))}px` : 'Fire holds its fan at all ranges'}.</p>`;
-
-  const btn = document.createElement('button');
-  btn.className = 'buy rp';
-  if (cost === null) {
-    btn.textContent = 'Research Completed';
-    btn.disabled = true;
-  } else {
-    const afford = world.research.points >= cost;
-    btn.className += afford ? '' : ' poor';
-    btn.textContent = `${cost} RP`;
-    btn.disabled = !afford;
-    btn.addEventListener('click', () => { buyResearch(() => E.researchConverge(world)); });
-  }
-  el.appendChild(btn);
-  return el;
+  return researchCard({
+    name: 'Convergence', wave, level, max: E.CONV_MAX,
+    text: 'All guns aim together on a command ship as it gets close.',
+    status: `Level ${level}`, verb: `Level ${level + 1}`,
+    cost: E.convergeCost(world), buy: () => E.researchConverge(world),
+  });
 }
 
-/** Branch depth: tiers 4 and 5, opened one branch at a time. Eight cards, so
- *  they arrive as one rung of the ladder rather than eight. */
-function depthCards(host) {
-  for (const b of E.BRANCHES) {
-    const U = E.UPGRADES[b];
-    const cost = E.depthCost(world, b);
-    const cap = E.tierCap(world, b);
-
-    const el = document.createElement('div');
-    el.className = 'branch';
-    const pips = Array.from({ length: E.MAX_TIER }, (_, i) =>
-      `<i class="${i < cap ? 'on' : 'locked'}"></i>`).join('');
-    el.innerHTML =
-      `<h3>${U.name} depth</h3>` +
-      `<div class="pips">${pips}</div>` +
-      `<p>Tiers past ${E.FREE_TIER}, on every emplacement.</p>`;
-
-    const btn = document.createElement('button');
-    btn.className = 'buy rp';
-    if (cost === null) {
-      btn.textContent = 'Research Completed';
-      btn.disabled = true;
-    } else {
-      const afford = world.research.points >= cost;
-      btn.className += afford ? '' : ' poor';
-      btn.textContent = afford ? `Open tier ${cap + 1} · ${cost} RP` : `${cost} RP`;
-      btn.disabled = !afford;
-      btn.addEventListener('click', () => { buyResearch(() => E.researchDepth(world, b)); });
-    }
-    el.appendChild(btn);
-    host.appendChild(el);
-  }
+/** Branch depth: the last tiers, opened one branch at a time. A card each once
+ *  the rung is open, and one card for the lot until then. */
+function depthCards(wave) {
+  const text = `Opens upgrade tiers ${E.FREE_TIER + 1} and ${E.MAX_TIER} on every gun.`;
+  if (wave) return [researchCard({ name: 'Branch depth', text, wave, status: `Tier ${E.FREE_TIER}`, level: E.FREE_TIER, max: E.MAX_TIER })];
+  return E.BRANCHES.map(b => {
+    const level = E.tierCap(world, b);
+    return researchCard({
+      name: `${E.UPGRADES[b].name} depth`, text, level, max: E.MAX_TIER,
+      status: `Tier ${level}`, verb: `Tier ${level + 1}`,
+      cost: E.depthCost(world, b), buy: () => E.researchDepth(world, b),
+    });
+  });
 }
 
 /* The research screen, in ladder order.
@@ -1643,44 +1590,13 @@ function renderBattery() {
   }
 
   const rungs = Object.entries(E.RESEARCH_UNLOCK).sort((a, b) => a[1] - b[1]);
-  for (const [key, wave] of rungs) {
-    if (!E.researchUnlocked(world, key)) {
-      const title = key === 'depth' ? 'Branch depth'
-        : key === 'converge' ? 'Convergence'
-        : key === 'stores' ? 'Field stores'
-        : E.GUN_TYPES[key]?.name || key;
-      const note = key === 'depth' ? `Tiers past ${E.FREE_TIER}, on every branch.`
-        : key === 'converge' ? "Fire control for the whole battery."
-        : key === 'stores' ? 'Scrap in hand at the start of every run.'
-        : E.GUN_TYPES[key] ? gunBlurb(key) : '';
-      host.appendChild(lockedCard(title, wave, note));
-      continue;
-    }
-    if (key === 'depth') depthCards(host);
-    else if (key === 'stores') host.appendChild(storesCard());
-    else if (key === 'converge') host.appendChild(convergeCard());
-    else host.appendChild(gunResearchCard(key));
+  for (const [key, opens] of rungs) {
+    const wave = E.researchUnlocked(world, key) ? 0 : opens;
+    if (key === 'depth') host.append(...depthCards(wave));
+    else if (key === 'stores') host.appendChild(storesCard(wave));
+    else if (key === 'converge') host.appendChild(convergeCard(wave));
+    else host.appendChild(gunResearchCard(key, wave));
   }
-}
-
-/** Scrap in hand at the start of every run. The first thing research can buy. */
-function storesCard() {
-  const have = E.storesLevel(world), max = E.STORES_RP.length, cost = E.storesCost(world);
-  const el = document.createElement('div');
-  el.className = 'branch';
-  el.innerHTML =
-    `<h3>Field stores</h3>` +
-    `<div class="pips">${Array.from({ length: max }, (_, i) => `<i class="${i < have ? 'on' : ''}"></i>`).join('')}</div>` +
-    `<p>Start every run with ${have ? have * E.STORES_SCRAP + ' scrap' : 'some scrap'} in hand` +
-    (cost === null ? '.' : `; next level ${(have + 1) * E.STORES_SCRAP}.`) + `</p>`;
-  const btn = document.createElement('button');
-  const afford = cost !== null && world.research.points >= cost;
-  btn.className = 'buy rp' + (cost !== null && !afford ? ' poor' : '');
-  btn.textContent = cost === null ? 'Maxed' : `${cost} RP`;
-  btn.disabled = !afford;
-  btn.addEventListener('click', () => { buyResearch(() => E.researchStores(world)); });
-  el.appendChild(btn);
-  return el;
 }
 
 /* Where the next run begins. Only drawn once there is a choice, and it keeps

@@ -1,6 +1,6 @@
 # STATUS
 
-Last updated: 2026-12-27 (v73 — pictures inside buttons can be tapped)
+Last updated: 2027-01-01 (v74 — research cards all match)
 
 ## Read this first
 
@@ -24,6 +24,14 @@ Serve the repo first — the shells use ES modules, so `file://` won't work:
 - **Choke Point** ([games/choke-point/choke-point.html](games/choke-point/choke-point.html)) — playable and complete, and **winnable**: grid tower-defense, four tower classes (node/breaker/coil, plus Sever earned on Medium) that level themselves from combat XP, a persistent per-class armory of six tracks, five circuits and three difficulties all earned by winning, components economy, core integrity, per-tower targeting priority, lossless rotation. Tap or drag to build; tap or drag a built tower to move it.  Verified in a browser (build/economy, wave spawn+clear, kills, leaks→game over, score persistence, transpose rotation + pause, upgrade popup, audio mute), and played on a phone each round — touch build/move and the portrait transpose are the primary path.
 
 **All tests pass** — run them with `node --test games/*/engine.test.js shared/*.test.js` (logic) and `node --test games/*/render-test.mjs games/*/resume-test.mjs shared/*-test.mjs` (shells and cabinets, after `npm install --no-save jsdom canvas`). The counts move every build, so they are in each build's notes rather than here.
+
+## v74 — Research cards all match (2027-01-01)
+
+Asked for from the phone. Flak Battery's research screen had six kinds of card, each laid out by hand. They now all come from one function (`researchCard` in the shell): name, what it does, level and bars, one button that says what you get and the price. Every card is the same height.
+
+- Locked guns show their own colour and say when they open once, not twice.
+- "Complete" no longer looks like something to buy.
+- "Fitted on 1" is gone from this screen. The gun's own page shows it.
 
 ## v73 — Pictures inside buttons can be tapped (2026-12-27)
 
