@@ -432,7 +432,7 @@ import { makeBackdrop, makeSprites } from '../../shared/backdrop.js';
 import * as Art from './art.js';
 import { best, submit, resultHtml } from '../../shared/scores.js';
 import { recordProgress, progress as cabinetBest } from '../../shared/unlocks.js';
-import { saveRun, loadRun, clearRun } from '../../shared/resume.js';
+import { saveRun, loadRun, clearRun, resumeHtml } from '../../shared/resume.js';
 import { makeAudio } from '../../shared/audio.js';
 import { makeMenu } from '../../shared/menu.js';
 import { buzz } from '../../shared/prefs.js';
@@ -1726,7 +1726,7 @@ function offerResume() {
   const stored = loadRun(GAME_ID);
   if (!stored) return false;
   resumeOffered = true;
-  showBanner('Resume run?', `<b style="color:var(--accent-hot)">${stored.label}</b>`, 'Continue');
+  showBanner('Resume run?', resumeHtml(stored), 'Continue');
   // a second button, so "start fresh" is one tap rather than a hidden gesture
   const fresh = freshBtn = document.createElement('button');
   fresh.type = 'button';

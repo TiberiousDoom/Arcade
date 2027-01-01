@@ -61,7 +61,7 @@ import { makeFx } from '../../shared/fx.js';
 import { makeBackdrop, seeded, fadeSides } from '../../shared/backdrop.js';
 import { glowStroke, glowDot, inkDot, cube, GLOW_PASSES_CHEAP, DOT_PASSES_CHEAP } from '../../shared/glow.js';
 import { best, submit, resultHtml } from '../../shared/scores.js';
-import { saveRun, loadRun, clearRun } from '../../shared/resume.js';
+import { saveRun, loadRun, clearRun, resumeHtml } from '../../shared/resume.js';
 import { makeAudio } from '../../shared/audio.js';
 import { makeMenu } from '../../shared/menu.js';
 import { buzz, prefs } from '../../shared/prefs.js';
@@ -534,7 +534,7 @@ addEventListener('pagehide', saveNow);
   const stored = loadRun(GAME_ID);
   if (!stored) return;
   resumeOffered = true;
-  showBanner('Resume run?', `You left off at <b style="color:var(--accent)">${stored.label}</b>.`, 'Continue');
+  showBanner('Resume run?', resumeHtml(stored), 'Continue');
 
   const fresh = document.createElement('button');
   fresh.type = 'button';

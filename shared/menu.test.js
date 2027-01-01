@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resultHtml } from './scores.js';
+import { resumeHtml } from './resume.js';
 
 const games = readdirSync(new URL('../games/', import.meta.url), { withFileTypes: true })
   .filter(d => d.isDirectory()).map(d => d.name);
@@ -23,7 +24,20 @@ for (const id of games) {
     const src = readFileSync(new URL(`../games/${id}/${id}.html`, import.meta.url), 'utf8');
     assert.match(src, /resultHtml\(r, world\.score, `\w+ \$\{[^}]+\}`.*'Play again'\)/);
   });
+
+  test(`${id}: the start and resume panels are worded one way`, () => {
+    const src = readFileSync(new URL(`../games/${id}/${id}.html`, import.meta.url), 'utf8');
+    if (!/loadRun\(/.test(src)) return;            // one-life: nothing to resume
+    assert.ok(src.includes("showBanner('Resume run?', resumeHtml(stored), 'Continue')"));
+    // turning a resume down goes back to the start panel, in the same words
+    const hint = src.match(/<p id="hint">(.*?)<\/p>/)[1];
+    assert.ok(src.includes(`', '${hint}', 'Begin')`), 'the hint is the one the game opens with');
+  });
 }
+
+test('the resume panel says where the run was', () => {
+  assert.equal(resumeHtml({ label: 'Wave 5 · 300' }).replace(/<[^>]+>/g, ''), 'You left off at Wave 5 · 300.');
+});
 
 test('the end screen gives score, distance and how it compares', () => {
   const words = (...a) => resultHtml(...a).replace(/<br>/g, ' | ').replace(/<[^>]+>/g, '');

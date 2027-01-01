@@ -406,7 +406,7 @@ import { glowDots, dim } from '../../shared/glow.js';
 import { makeFx } from '../../shared/fx.js';
 import { best, submit, resultHtml } from '../../shared/scores.js';
 import { recordProgress } from '../../shared/unlocks.js';
-import { saveRun, loadRun, clearRun } from '../../shared/resume.js';
+import { saveRun, loadRun, clearRun, resumeHtml } from '../../shared/resume.js';
 import { makeAudio } from '../../shared/audio.js';
 import { makeMenu } from '../../shared/menu.js';
 import { prefs, buzz } from '../../shared/prefs.js';
@@ -2358,7 +2358,7 @@ addEventListener('pagehide', saveNow);
   const stored = loadRun(GAME_ID);
   if (!stored) return;
   resumeOffered = true;
-  showBanner('Resume run?', `You left off at ${stored.label}.`, 'Continue');
+  showBanner('Resume run?', resumeHtml(stored), 'Continue');
 
   const fresh = document.createElement('button');
   fresh.type = 'button';
@@ -2367,7 +2367,7 @@ addEventListener('pagehide', saveNow);
     clearRun(GAME_ID);
     fresh.remove();
     resumeOffered = false;
-    showBanner('Flak Battery', 'Hold to fire. Drag to aim.', 'Begin');
+    showBanner('Flak Battery', 'Drag to aim, hold to fire.', 'Begin');
   });
   $('go').after(fresh);
 

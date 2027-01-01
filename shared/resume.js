@@ -73,3 +73,9 @@ export function loadRun(gameId) {
 export function clearRun(gameId) { remove(KEY(gameId)); }
 
 export function hasRun(gameId) { return loadRun(gameId) !== null; }
+
+/** The line on every game's "Resume run?" panel, so they all read the same.
+ *  @param stored what `loadRun` returned */
+export function resumeHtml(stored) {
+  return `<span class="result">You left off at <b>${stored.label}</b>.</span>`;
+}
