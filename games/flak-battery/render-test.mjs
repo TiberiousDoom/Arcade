@@ -1021,3 +1021,25 @@ test('the end of the lane is dark until a column reaches the bottom row, then re
   assert.ok(red(600, [col, far]) > dark + 80);
   assert.deepEqual(g.errors, []);
 });
+
+test('the barrel comes out of the ball, not from behind it', async () => {
+  const g = await bootAndStart(SHELL);
+  const { E } = g;
+  const Art = await import('./art.js');
+  const ctx = g.surface.getContext('2d');
+  for (const type of E.GUN_KEYS) {
+    for (const kit of [undefined, ...Object.keys(E.KITS[type])]) {
+      const order = [];
+      Art.drawGun(ctx, type, 20, -1, [], { kit, put: (name) => order.push(name.split(':')[0]) });
+      assert.deepEqual(order, ['mount', 'arm', 'ball', 'port', 'arm'], `${type} ${kit}`);
+      // just past the ball's centre along the barrel, the ball itself must not show
+      const px = (locked) => {
+        ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, 400, 400); ctx.translate(200, 200);
+        Art.drawGun(ctx, type, 40, 0, [], { kit, locked });
+        ctx.restore();
+        return [...ctx.getImageData(200 + 40 * .8, 200, 1, 1).data].join();
+      };
+      assert.equal(px(false), px(true), `${type} ${kit}: the barrel there, whatever colour the ball is`);
+    }
+  }
+});

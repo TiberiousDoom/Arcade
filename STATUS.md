@@ -1,6 +1,6 @@
 # STATUS
 
-Last updated: 2027-01-01 (v77 — the red dots are an alarm)
+Last updated: 2027-01-01 (v78 — the ball is part of the gun)
 
 ## Read this first
 
@@ -24,6 +24,12 @@ Serve the repo first — the shells use ES modules, so `file://` won't work:
 - **Choke Point** ([games/choke-point/choke-point.html](games/choke-point/choke-point.html)) — playable and complete, and **winnable**: grid tower-defense, four tower classes (node/breaker/coil, plus Sever earned on Medium) that level themselves from combat XP, a persistent per-class armory of six tracks, five circuits and three difficulties all earned by winning, components economy, core integrity, per-tower targeting priority, lossless rotation. Tap or drag to build; tap or drag a built tower to move it.  Verified in a browser (build/economy, wave spawn+clear, kills, leaks→game over, score persistence, transpose rotation + pause, upgrade popup, audio mute), and played on a phone each round — touch build/move and the portrait transpose are the primary path.
 
 **All tests pass** — run them with `node --test games/*/engine.test.js shared/*.test.js` (logic) and `node --test games/*/render-test.mjs games/*/resume-test.mjs shared/*-test.mjs` (shells and cabinets, after `npm install --no-save jsdom canvas`). The counts move every build, so they are in each build's notes rather than here.
+
+## v78 — The ball is part of the gun (2027-01-01)
+
+From the phone: the spheres looked disconnected, sitting in front of the gun. They were: each gun was a mount, an arm and then a whole ball laid over both. Now the barrel comes out through an armoured port in the ball, and the ball sits in a steel cradle hinged to the mount (`drawPort`, `drawCradle`). The middle gun's searchlight moved on to the cradle so it does not cover the port. An overheated gun has a red edge and a red port. The railgun's windows moved down, clear of the cradle. Menu card retaken. Drawing only.
+
+Seen in the same screenshot, not changed: in the shop, the power-up badges (Shield, Pierce) cover part of the last gun's card.
 
 ## v77 — The red dots are an alarm (2027-01-01)
 
