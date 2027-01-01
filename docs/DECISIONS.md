@@ -2323,3 +2323,9 @@ From wave 28 every column was the same 78 craft in the same order, so nothing ab
 - **Fixing it alone made the game much harder**, because damage on the nearest craft is what holds a column back. So pierce left in a round adds to its hit, and fades as it goes.
 - **The strength was set by beginners' runs as well as clear times.** The first value matched the clear times but cut a new player's run short.
 - **That exposed a second bug:** a round that hit and then left the board counted as a miss and reset the streak.
+
+## 2027-01-01 — A menu only offers what works, and shops share their words
+
+- **Each game names its own effects.** One block for every game was meant to stop drift, but it offered switches four games ignored. A test now compares the list with what the source reads.
+- **Price buttons always read "Buy · price"**, affordable or not, and a finished one says "Complete". The armory's cells keep the bare price: it is a table for comparing twenty-odd prices, and the word in each would drown them.
+- **Hull Breach's shop is "Upgrade", not "Refit".** Flak Battery uses Refit for changing which gun a mount is.

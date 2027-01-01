@@ -61,7 +61,7 @@ import { makeFit } from '../../shared/fit.js';
 import { makeFx } from '../../shared/fx.js';
 import { makeBackdrop, seeded, fadeSides } from '../../shared/backdrop.js';
 import { glowStroke, shadeSphere, glowDot, inkDot, cube, GLOW_PASSES_CHEAP, DOT_PASSES_CHEAP } from '../../shared/glow.js';
-import { best, submit } from '../../shared/scores.js';
+import { best, submit, resultHtml } from '../../shared/scores.js';
 import { saveRun, loadRun, clearRun } from '../../shared/resume.js';
 import { makeAudio } from '../../shared/audio.js';
 import { makeMenu } from '../../shared/menu.js';
@@ -163,6 +163,7 @@ const pause = makeMenu({
   stage: $('stage'),
   host: document.querySelector('header'),
   audio,
+  effects: ['shake', 'haptics'],
   title: 'Airburst',
   lore: 'They are falling on six cities, and you have three batteries.',
   rows: [
@@ -240,11 +241,7 @@ function onGameOver() {
   clearRun(GAME_ID);             // a finished run is not one to come back to
   const r = submit(GAME_ID, world.score, `Wave ${world.wave}`);
   syncBest();
-  showBanner('The cities are gone',
-    r.record
-      ? `New best — <b style="color:var(--accent)">${world.score}</b>`
-      : `Score <b style="color:var(--accent)">${world.score}</b> · best ${r.best}`,
-    'Play again');
+  showBanner('The cities are gone', resultHtml(r, world.score, `wave ${world.wave}`), 'Play again');
 }
 
 function syncBest() {

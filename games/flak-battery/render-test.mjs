@@ -556,13 +556,11 @@ test('research is bought on the research tab and gates the deep tiers', async ()
   renderTab(0);
   const again = [...doc.querySelectorAll('#branches .branch')]
     .find(el => /^Calibre$/.test(el.querySelector('h3')?.textContent || ''));
-  /* The buy button carries the bare price now rather than "Buy · 142" — nine of
-     those rows is a lot of words for nine numbers. So the check is the state,
-     not the wording: it must no longer say "Research", and it must be tappable. */
+  // no longer "Research", tappable, and worded like every other shop
   const buyBtn = again.querySelector('button');
   assert.doesNotMatch(buyBtn.textContent, /research/i, 'no longer gated behind research');
   assert.equal(buyBtn.disabled, false, 'tier 4 is for sale now');
-  assert.match(buyBtn.textContent, /\d/, 'and it says what it costs');
+  assert.match(buyBtn.textContent, /^Buy · \d+$/, 'and it says what it costs');
   assert.deepEqual(g.errors, [], 'the research tab threw');
 });
 
@@ -963,5 +961,36 @@ test('every kit has its own drawing, and fires on a real board', async () => {
     }
   }
   assert.deepEqual(Object.keys(seen).sort(), ['burn', 'shorted']);
+  assert.deepEqual(g.errors, []);
+});
+
+test('every research card has the same parts in the same order, at every stage', async () => {
+  const g = experienced(await bootAndStart(SHELL), { points: 5 });
+  const { world, E, window: w } = g, doc = w.document;
+  world.shopOpen = true; g.frame(1000);
+  const look = () => {
+    const btn = doc.getElementById('shopResearch');
+    if (/battery/i.test(btn.textContent)) btn.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+    openResearch(doc, w);
+    return [...doc.querySelectorAll('#battery .branch')];
+  };
+  const stages = {
+    early: () => { world.research.best = 15; },
+    open: () => { world.research.best = 99; },
+    done: () => { world.research.points = 1e6; for (const t of E.GUN_KEYS) { E.researchGun(world, t); while (E.researchMark(world, t)); } while (E.researchStores(world)); while (E.researchConverge(world)); for (const b of E.BRANCHES) while (E.researchDepth(world, b)); },
+  };
+  for (const [stage, set] of Object.entries(stages)) {
+    set();
+    const cards = look();
+    assert.ok(cards.length >= 8, stage);
+    for (const c of cards) {
+      const name = `${stage}: ${c.querySelector('h3').textContent}`;
+      assert.deepEqual([...c.children].map(el => el.tagName + '.' + el.className.split(' ')[0]), ['H3.', 'P.', 'DIV.level', 'BUTTON.buy'], name);
+      assert.ok(c.querySelectorAll('.pips i').length >= 3, name);
+      assert.match(c.querySelector('button').textContent, /^(Opens at wave \d+|Complete|(Research|Level \d|Mark \d|Tier \d) · \d+ RP)$/, name);
+      assert.doesNotMatch(c.textContent, /undefined|NaN|null/, name);
+    }
+    if (stage === 'done') assert.ok(cards.every(c => c.querySelector('button').disabled && c.querySelectorAll('.pips i:not(.on)').length === 0), 'all complete');
+  }
   assert.deepEqual(g.errors, []);
 });

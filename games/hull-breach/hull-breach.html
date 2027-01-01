@@ -26,7 +26,10 @@
   #branches{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:9px}
   .branch{border-radius:6px;background:var(--well);box-shadow:var(--sunk);padding:12px 13px;display:flex;flex-direction:column;gap:8px;text-align:left}
   .branch h3{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--bone);font-weight:700}
-  .branch p{font-size:11px;color:var(--dim);line-height:1.5;min-height:2.6em}
+  .branch p{font-size:11px;color:var(--dim);line-height:1.5}
+  .level{display:flex;align-items:center;gap:8px;margin-top:auto;font-size:9px;color:var(--dim);letter-spacing:.08em;text-transform:uppercase}
+  .level span{flex:0 0 58px;white-space:nowrap}
+  .level .pips{flex:1}
   .pips{display:flex;gap:3px}
   .pips i{flex:1;height:5px;background:#24343a;border-radius:1px}
   .pips i.on{background:var(--scale)}
@@ -46,11 +49,14 @@
   #levelSelect.on{display:flex}
   #levelSelectHead{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
   #levelSelectHead h2{font-family:'Archivo Black',sans-serif;font-size:clamp(15px,3.6vw,20px);text-transform:uppercase;letter-spacing:-.02em}
-  #levelGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:8px}
+  #levelSelect p{font-size:10px;color:var(--dim);line-height:1.5}
+  #levelGrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
   .levelTile{min-height:52px;font:700 15px/1 'Chivo Mono',monospace;padding:0;
     background:var(--steel);color:var(--bone)}
-  @media (hover: hover) { .levelTile:hover{background:#38505a} }
-  #levelSelectClose{align-self:center;margin-top:2px;background:var(--steel);color:var(--bone)}
+  @media (hover: hover) { .levelTile:hover:not(:disabled){background:#38505a} }
+  .levelTile:disabled{background:var(--well);box-shadow:var(--sunk);color:#5f6f75;opacity:1;cursor:default}
+  #levelSelectClose{position:sticky;bottom:0;align-self:stretch;flex:none;min-height:48px;margin-top:auto;
+    box-shadow:var(--key),0 10px 0 7px #18242a}
 </style>
 
 <div id="shell">
@@ -72,14 +78,15 @@
     <canvas id="cv" width="800" height="600"></canvas>
     <div id="shop">
       <div id="shopHead">
-        <h2>Refit</h2>
+        <h2>Upgrade</h2>
         <div id="shopSalvage">Salvage 0</div>
       </div>
       <div id="branches"></div>
       <button id="shopGo">Next Level</button>
     </div>
     <div id="levelSelect">
-      <div id="levelSelectHead"><h2>Levels</h2></div>
+      <div id="levelSelectHead"><h2>Select level</h2></div>
+      <p>Clear a level to open the next. Starting from one begins a new run.</p>
       <div id="levelGrid"></div>
       <button id="levelSelectClose" type="button">Back</button>
     </div>
@@ -107,7 +114,7 @@ import { makeFit } from '../../shared/fit.js';
 import { makeFx } from '../../shared/fx.js';
 import { makeBackdrop, seeded } from '../../shared/backdrop.js';
 import { glowStroke, shadeSphere, glowDot, extrudeRect, GLOW_PASSES_CHEAP } from '../../shared/glow.js';
-import { best, submit } from '../../shared/scores.js';
+import { best, submit, resultHtml } from '../../shared/scores.js';
 import { saveRun, loadRun, clearRun } from '../../shared/resume.js';
 import { makeAudio } from '../../shared/audio.js';
 import { makeMenu } from '../../shared/menu.js';
@@ -234,6 +241,7 @@ const pause = makeMenu({
   stage: $('stage'),
   host: document.querySelector('header'),
   audio,
+  effects: ['haptics'],
   onLevels: openLevelSelect,
   title: 'Hull Breach',
   lore: 'You have held them long enough to answer. Their hull is layered, and it does not grow back.',
@@ -297,11 +305,7 @@ function frame(now) {
       clearRun(GAME_ID);          // a finished run is not one to come back to
       const r = submit(GAME_ID, world.score, `Level ${world.level}`);
       syncBest();
-      showBanner('Game Over',
-        r.record
-          ? `New best — <b style="color:var(--brass)">${world.score}</b>`
-          : `Score <b style="color:var(--brass)">${world.score}</b> · best ${r.best}`,
-        'Play again');
+      showBanner('Game Over', resultHtml(r, world.score, `level ${world.level}`), 'Play again');
     }
     else if (world.levelClear) {
       world.running = false;
@@ -339,12 +343,17 @@ function renderLevelGrid() {
   const host = $('levelGrid');
   host.innerHTML = '';
   const top = maxLevel(GAME_ID);
-  for (let n = 1; n <= top; n++) {
+  /* Levels go on forever, so there is no last one to draw up to: whole rows of
+     five, twenty at least, and always some locked ones past where you are. */
+  const shown = Math.max(20, (Math.floor(top / 5) + 1) * 5);
+  for (let n = 1; n <= shown; n++) {
     const btn = document.createElement('button');
     btn.className = 'levelTile';
     btn.type = 'button';
     btn.textContent = n;
-    btn.addEventListener('click', () => startAtLevel(n));
+    btn.disabled = n > top;
+    if (n > top) btn.setAttribute('aria-label', `Level ${n}, locked`);
+    else btn.addEventListener('click', () => startAtLevel(n));
     host.appendChild(btn);
   }
 }
@@ -404,14 +413,12 @@ function renderShop() {
 
     el.innerHTML =
       `<h3>${U.name}</h3>` +
-      `<div class="pips">${pips}</div>` +
-      `<p>${U.blurb}</p>`;
+      `<p>${U.blurb}</p>` +
+      `<div class="level"><span>Level ${tier}</span><div class="pips">${pips}</div></div>`;
 
     const btn = document.createElement('button');
     btn.className = 'buy' + (!maxed && !afford ? ' poor' : '');
-    btn.textContent = maxed ? 'Maxed'
-      : afford ? `Buy · ${cost}`
-      : `${cost} · need ${cost - world.salvage} more`;
+    btn.textContent = maxed ? 'Complete' : `Buy · ${cost}`;
     btn.disabled = maxed || !afford;
     btn.addEventListener('click', () => {
       if (E.buyUpgrade(world, b)) { renderShop(); sync(); }

@@ -60,7 +60,7 @@ import { makeFit } from '../../shared/fit.js';
 import { makeFx } from '../../shared/fx.js';
 import { makeBackdrop, seeded, fadeSides } from '../../shared/backdrop.js';
 import { glowStroke, glowDot, inkDot, cube, GLOW_PASSES_CHEAP, DOT_PASSES_CHEAP } from '../../shared/glow.js';
-import { best, submit } from '../../shared/scores.js';
+import { best, submit, resultHtml } from '../../shared/scores.js';
 import { saveRun, loadRun, clearRun } from '../../shared/resume.js';
 import { makeAudio } from '../../shared/audio.js';
 import { makeMenu } from '../../shared/menu.js';
@@ -186,6 +186,7 @@ const pause = makeMenu({
   stage: $('stage'),
   host: document.querySelector('header'),
   audio,
+  effects: ['shake', 'numbers', 'haptics'],
   title: 'Shield Wall',
   lore: 'They come down in ranks, and the bunkers will not last.',
   rows: [
@@ -273,11 +274,7 @@ function onGameOver() {
   const r = submit(GAME_ID, world.score, `Wave ${world.wave}`);
   syncBest();
   const landed = world.lives > 0 || (E.extent(world) && E.extent(world).bottom >= L.FLOOR);
-  showBanner(landed ? 'They have landed' : 'The gun is gone',
-    r.record
-      ? `New best — <b style="color:var(--accent)">${world.score}</b>`
-      : `Score <b style="color:var(--accent)">${world.score}</b> · best ${r.best}`,
-    'Play again');
+  showBanner(landed ? 'They have landed' : 'The gun is gone', resultHtml(r, world.score, `wave ${world.wave}`), 'Play again');
 }
 
 function syncBest() {

@@ -60,6 +60,18 @@ export function submit(game, score, detail = '') {
   return { best: score, record: true };
 }
 
+/**
+ * The words on every game's end screen, so all seven read the same: the score
+ * and how far the run got, then how that compares.
+ * @param r       what `submit` returned
+ * @param reached how far the run got, in the game's own words: "wave 6"
+ * @param extra   optional, added to the second line ("+3 research")
+ */
+export function resultHtml(r, score, reached, extra = '') {
+  return `<span class="result">Score <b>${score}</b> · ${reached}<br>` +
+    (r.record ? '<b>New best</b>' : `Best ${r.best}`) + (extra ? ` · ${extra}` : '') + '</span>';
+}
+
 export function clear(game) {
   try { localStorage.removeItem(KEY(game)); } catch { memory.delete(KEY(game)); }
 }

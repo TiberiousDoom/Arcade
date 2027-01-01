@@ -65,6 +65,6 @@ test('a press inside the menu is left to the menu', async () => {
   const doc = g.window.document;
   doc.getElementById('menuBtn').click();
   const press = new g.window.MouseEvent('pointerdown', { bubbles: true, cancelable: true });
-  doc.getElementById('prefShake').dispatchEvent(press);
+  doc.getElementById('sensRange').dispatchEvent(press);
   assert.equal(press.defaultPrevented, false);
 });

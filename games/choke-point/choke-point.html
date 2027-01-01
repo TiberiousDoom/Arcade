@@ -329,6 +329,7 @@
   #shop .armLock{font-size:10px;color:var(--accent-hot);opacity:.85;line-height:1.5}
   .armTable .cell:disabled{cursor:default}
   .armTable .px{font:700 12px/1 'Chivo Mono',monospace;letter-spacing:.04em;color:var(--accent-hot)}
+  .armTable .px.done{font-size:9px;letter-spacing:0}
   .armTable .cell.broke .px{color:var(--dim)}
   .armTable .cell:disabled .px{color:var(--dim)}
   /* the five bought levels, so "how far along is this" is a glance not a sum */
@@ -429,7 +430,7 @@ import { makeFx } from '../../shared/fx.js';
 import { glowStroke, glowDot, GLOW_PASSES_CHEAP } from '../../shared/glow.js';
 import { makeBackdrop, makeSprites } from '../../shared/backdrop.js';
 import * as Art from './art.js';
-import { best, submit } from '../../shared/scores.js';
+import { best, submit, resultHtml } from '../../shared/scores.js';
 import { recordProgress, progress as cabinetBest } from '../../shared/unlocks.js';
 import { saveRun, loadRun, clearRun } from '../../shared/resume.js';
 import { makeAudio } from '../../shared/audio.js';
@@ -1137,8 +1138,8 @@ function renderShop() {
       table.insertAdjacentHTML('beforeend',
         `<button class="cell${rel}${afford ? '' : ' broke'}"` +
         ` data-t="${type}" data-k="${track}"${maxed || !afford ? ' disabled' : ''}` +
-        ` aria-label="${T.name} ${TRACK_LABEL[track]}, ${maxed ? 'maxed' : cost + ' components'}">` +
-        `<span class="px">${maxed ? 'MAX' : cost}</span>` +
+        ` aria-label="${T.name} ${TRACK_LABEL[track]}, ${maxed ? 'complete' : cost + ' components'}">` +
+        `<span class="px${maxed ? ' done' : ''}">${maxed ? 'Complete' : cost}</span>` +
         `<span class="pips">${pips}</span>` +
         `</button>`);
     }
@@ -1432,6 +1433,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Digit1') selected = 'node';
   else if (e.code === 'Digit2') selected = 'breaker';
   else if (e.code === 'Digit3') selected = 'coil';
+  else if (e.code === 'Digit4') selected = 'sever';
   else if (e.code === 'Enter' || e.code === 'Space') {
     // behind a banner, the menu or the armory the key belongs to the page
     if (!world.running || world.over || pause.paused || shopOpen) return;
@@ -1471,6 +1473,7 @@ fitStage = makeFit({ canvas: cv, stage: $('stage'), board });
 const settingsEl = document.createElement('div');
 settingsEl.className = 'menuSettings';
 settingsEl.innerHTML =
+  '<h3>Settings</h3>' +
   // `pagehide` saves the run on the way out, so reading this mid-run costs nothing
   `<a href="../../wiki/index.html#choke-point">Field guide: every enemy and tower &rarr;</a>` +
   `<p class="settingNote" id="diffNote"></p>` +
@@ -1510,17 +1513,18 @@ const pause = makeMenu({
   stage: $('stage'),
   host: document.querySelector('header'),
   audio,
+  effects: ['haptics'],
   title: 'Choke Point',
   lore: 'They are on the ground now, and they only advance one way. Make that one way expensive.',
   extra: settingsEl,
   rows: [
     ['Build', 'Pick a tower, tap a cell.'],
-    ['Wave', 'The wave button shows what is coming. Tap to send it. Kills pay components.'],
-    ['Next', 'The Wave button pictures the most dangerous enemies on the way, worst first.'],
+    ['Wave', 'Tap the wave button to send the next one. It pictures the most dangerous enemies coming, worst first.'],
     ['Early', 'Send the next wave while this one is still arriving and beat it for the bonus shown on the button.'],
     ['Adjust', 'Tap a tower to retarget, move or sell. Drag to move.'],
   ],
   notes: [
+    'Kills pay components.',
     'Anything a Coil slows takes more damage from everything else.',
     `Towers level by fighting. At level ${E.KIT_LEVEL} each can take one of two kits, for good: a gold badge says when.`,
     'The wrench upgrades a whole class, and keeps between runs.',
@@ -1528,7 +1532,7 @@ const pause = makeMenu({
     'Sever marks a target: it cannot be healed, and everything else hits it harder.',
     'Holding a circuit on Medium and Hard earns a class and two armory tracks.',
     'Reach the win wave to take the circuit and open the next. Pick either from Select circuit.',
-    'Keyboard: 1/2/3 pick, Enter starts.',
+    'Keyboard: 1–4 pick, Enter starts.',
   ],
 });
 syncDifficultyUI();
@@ -1799,10 +1803,7 @@ function frame(now) {
       const r = submit(GAME_ID, world.score,
         `Wave ${world.wave} · ${E.DIFFICULTIES[world.difficulty].name}`);
       syncBest();
-      showBanner('Core Breached',
-        r.record ? `New best — <b style="color:var(--accent-hot)">${world.score}</b>, wave ${world.wave}`
-                 : `Score <b style="color:var(--accent-hot)">${world.score}</b> · wave ${world.wave} · best ${r.best}`,
-        'Play again');
+      showBanner('Core Breached', resultHtml(r, world.score, `wave ${world.wave}`), 'Play again');
     }
   }
 
@@ -1883,7 +1884,7 @@ function syncArmory() {
     b.disabled = maxed || !afford;
     b.classList.toggle('broke', !afford);
     const px = b.querySelector('.px');
-    if (px) px.textContent = maxed ? 'MAX' : String(cost);
+    if (px) { px.textContent = maxed ? 'Complete' : String(cost); px.classList.toggle('done', maxed); }
   }
 }
 
