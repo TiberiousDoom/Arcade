@@ -2034,6 +2034,8 @@ function draw() {
 
   const hour = Art.hourFor(world.wave);
   backdrop(hour, g => Art.paintField(g, L, path, pathLen, E.atS, hour));
+  const front = Math.max(0, ...world.chains.map(ch => ch.segs.length ? ch.s : 0));
+  Art.drawLaneAlarm(ctx, path, pathLen, E.atS, Art.laneAlarm(front, pathLen), reduce ? null : performance.now() / 1000);
 
   ctx.strokeStyle = 'rgba(255,110,84,.75)'; ctx.lineWidth = 2; ctx.setLineDash([9, 7]);
   ctx.beginPath(); ctx.moveTo(0, L.FLOOR); ctx.lineTo(W, L.FLOOR); ctx.stroke();

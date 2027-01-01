@@ -1,6 +1,6 @@
 # STATUS
 
-Last updated: 2027-01-01 (v76 — the last two mismatched panels)
+Last updated: 2027-01-01 (v77 — the red dots are an alarm)
 
 ## Read this first
 
@@ -24,6 +24,10 @@ Serve the repo first — the shells use ES modules, so `file://` won't work:
 - **Choke Point** ([games/choke-point/choke-point.html](games/choke-point/choke-point.html)) — playable and complete, and **winnable**: grid tower-defense, four tower classes (node/breaker/coil, plus Sever earned on Medium) that level themselves from combat XP, a persistent per-class armory of six tracks, five circuits and three difficulties all earned by winning, components economy, core integrity, per-tower targeting priority, lossless rotation. Tap or drag to build; tap or drag a built tower to move it.  Verified in a browser (build/economy, wave spawn+clear, kills, leaks→game over, score persistence, transpose rotation + pause, upgrade popup, audio mute), and played on a phone each round — touch build/move and the portrait transpose are the primary path.
 
 **All tests pass** — run them with `node --test games/*/engine.test.js shared/*.test.js` (logic) and `node --test games/*/render-test.mjs games/*/resume-test.mjs shared/*-test.mjs` (shells and cabinets, after `npm install --no-save jsdom canvas`). The counts move every build, so they are in each build's notes rather than here.
+
+## v77 — The red dots are an alarm (2027-01-01)
+
+Asked from the phone at wave 28: "what's up with those little red dots?" They marked the last stretch before the breach line, but were lit all the time, so they read as a fault. Now they look like the rest of the path until the front of a column turns on to the bottom row. Then they redden and pulse, brighter as it gets closer, and go out if it is knocked back. With reduced motion they redden without pulsing. Drawing only; no rule changed.
 
 ## v76 — The last two mismatched panels (2027-01-01)
 
