@@ -994,3 +994,70 @@ test('every kit has its own drawing, and fights on a real board', async () => {
   assert.deepEqual(Object.keys(seen).sort(), ['doomed', 'frozen', 'slow', 'stripped'], 'every cue came up and was drawn');
   assert.deepEqual(g.errors, []);
 });
+
+test("a gun's muzzles are at the ends of its drawn barrels", async () => {
+  const Art = await import('./art.js');
+  const g = await bootAndStart(SHELL);
+  const ctx = g.surface.getContext('2d'), R = 40;
+  for (const type of ['node', 'breaker', 'sever']) for (const kit of [undefined, ...Art.KIT_ART[type]]) {
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, 400, 400); ctx.translate(150, 200);
+    Art.drawArm(ctx, type, R, kit); ctx.restore();
+    const solid = (x, y) => ctx.getImageData(Math.round(150 + x * R), Math.round(200 + y * R), 1, 1).data[3] > 250;
+    for (const [x, y] of Art.muzzles(type, kit)) {
+      const a = kit === 'twin' ? Math.sign(y) * .34 : 0, dx = Math.cos(a) * .2, dy = Math.sin(a) * .2;
+      assert.ok(solid(x - dx * .6, y - dy * .6), `${type} ${kit}: barrel right up to the muzzle`);
+      assert.ok(!solid(x + dx, y + dy), `${type} ${kit}: and none past it`);
+    }
+  }
+  assert.equal(Art.muzzles('node').length, 2);
+  assert.equal(Art.muzzles('breaker', 'triple').length, 3);
+  assert.equal(Art.muzzles('coil'), null);
+});
+
+test('every shot starts at the end of a barrel, and Node takes its two in turn', async () => {
+  const Art = await import('./art.js');
+  const faced = new Set();
+  for (const [type, kit] of [['node'], ['node'], ['node', 'long'], ['node', 'twin'], ['breaker'], ['breaker', 'siege'], ['breaker', 'triple'], ['sever']]) {
+    const g = await bootAndStart(SHELL, { ...swept(), layers: true });
+    const { world, E } = g;
+    world.components = 1e6;
+    const p = E.atS(world.path, world.pathLen, world.pathLen * .3), at = E.cellAt(world.L, p.x, p.y);
+    // either side of the road, because a gun facing left is drawn mirrored
+    const side = faced.has('right') ? 1 : -1;
+    assert.ok([[side, 0], [0, side], [-side, 0], [0, -side]].some(([c, r]) => E.buildTower(world, at.c + c, at.r + r, type)));
+    const t = world.towers[0];
+    if (kit) { t.level = E.KIT_LEVEL; assert.ok(E.chooseKit(world, 0, kit)); }
+    E.startWave(world);
+    // no need to draw the walk up to it
+    for (let i = 0; i < 5000 && !E.towerReady(world, t); i++) E.step(world, .016);
+    const cell = world.L.CELL, r = cell * Art.TOWER_BALL[type], cx = (t.c + .5) * cell, cy = (t.r + .5) * cell;
+    // where the board starts a line, and where it turns a tower's gun
+    const ctx = g.surface.getContext('2d');
+    let starts = [], spins = [], fired = 0;
+    const { moveTo, rotate } = ctx;
+    ctx.moveTo = function (x, y) { starts.push([x, y]); return moveTo.call(this, x, y); };
+    ctx.rotate = function (a) { spins.push(a); return rotate.call(this, a); };
+    const hook = type === 'breaker' ? 'launch' : 'shot', was = world.fx[hook];
+    world.fx[hook] = (...args) => { fired++; return was(...args); };
+    const used = [];
+    for (let i = 0, now = 1000; i < 3000 && used.length < 4; i++) {
+      starts = []; spins = []; fired = 0; world.integrity = 20;
+      for (const e of world.enemies) e.hp = e.maxhp;
+      g.frame(now += 16);
+      if (!fired) continue;
+      const a = spins.at(-1), up = Math.cos(a) < 0 ? -1 : 1;
+      faced.add(up < 0 ? 'left' : 'right');
+      const ends = Art.muzzles(type, kit).map(([x, y]) => [cx + (x * Math.cos(a) - y * up * Math.sin(a)) * r, cy + (x * Math.sin(a) + y * up * Math.cos(a)) * r]);
+      // a round has already flown for one frame when it is first drawn
+      const near = type === 'breaker' ? E.SLUG_SPEED * .017 + 1 : .01;
+      const hit = ends.map(([x, y]) => starts.some(s => Math.hypot(s[0] - x, s[1] - y) <= near));
+      assert.ok(hit.some(Boolean), `${type} ${kit}: a shot left from no barrel`);
+      used.push(hit.map(Number).join(''));
+    }
+    assert.equal(used.length, 4, `${type} ${kit} fired`);
+    if (type === 'node' && !kit) assert.deepEqual(used, ['10', '01', '10', '01']);
+    else if (kit === 'twin' || kit === 'triple') assert.ok(used.every(u => !u.includes('0')), `${kit} fires every barrel: ${used}`);
+    assert.deepEqual(g.errors, []);
+  }
+  assert.equal(faced.size, 2, 'guns were checked facing both ways');
+});
