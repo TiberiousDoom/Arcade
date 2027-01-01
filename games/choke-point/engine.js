@@ -1507,7 +1507,7 @@ function fireTower(w, tower, target) {
       // resolves nothing until its slug arrives, forks included
       w.slugs.push({ x: tc.x, y: tc.y, tx: p.x, ty: p.y, target: e, s, src: tower, type: tower.type, kit: tower.kit, forks: forks && !i });
     });
-    w.fx.launch(tc.x, tc.y, tower.type);
+    w.fx.launch(tc.x, tc.y, tower.type, tower, w.slugs.slice(-targets.length));
     return;
   }
 
@@ -1519,7 +1519,7 @@ function fireTower(w, tower, target) {
     return;
   }
   targets.forEach((e, i) => {
-    w.fx.shot(tc.x, tc.y, e, tower.type, tower.kit);
+    w.fx.shot(tc.x, tc.y, e, tower.type, tower, i, targets);
     detonate(w, tower, e, s, enemyPos(w, e), forks && !i);
   });
 }

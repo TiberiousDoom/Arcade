@@ -714,13 +714,38 @@ let crowdMix = 0;                          // 0 = all the extras, 1 = none
 /* short-lived hit beams, drawn by the shell. Purely cosmetic. */
 const beams = [];
 
-/** The end of a tower's gun when it is pointed at `p`, so a beam leaves the
- *  barrel rather than the middle of the ball. Never past the target. */
-function muzzle(x, y, p, type, kit) {
-  const dx = p.x - x, dy = p.y - y, d = Math.hypot(dx, dy) || 1;
-  const k = Math.min(Art.gunReach(type, kit) * Art.TOWER_BALL[type] * C(), d * .6) / d;
-  return { x: x + dx * k, y: y + dy * k };
+/* Shots leave the end of the barrel that fired them (v79). The gun is turned on
+   to its target and run right out as it fires, then held there for a beat: the
+   drawn bearing eases, so on its own it lags a new target and the shot would
+   leave from beside the gun. */
+const nextBarrel = new WeakMap();          // tower -> which barrel's turn it is
+
+/** Turn `tower` on to `at[0]` and say where each of a volley leaves from. One
+ *  shot from a gun with several barrels takes them in turn. A volley takes one
+ *  each, matched left to right with its targets so no two shots cross. */
+function fireFrom(tower, at) {
+  const cell = C(), key = tower.c + ',' + tower.r, r = Art.TOWER_BALL[tower.type] * cell;
+  const cx = (tower.c + .5) * cell, cy = (tower.r + .5) * cell;
+  const a = Math.atan2(at[0].y - cy, at[0].x - cx), cos = Math.cos(a), sin = Math.sin(a);
+  const ends = Art.muzzles(tower.type, tower.kit);
+  if (!ends) return at.map(p => {            // a Coil: the near side of its ring
+    const b = Math.atan2(p.y - cy, p.x - cx), k = r * Art.RING;
+    return { x: cx + Math.cos(b) * k, y: cy + Math.sin(b) * k };
+  });
+  aimAngle.set(key, a); barrelOut.set(key, 1); fireHold.set(key, FIRE_HOLD);
+  const up = cos < 0 ? -1 : 1;               // `drawTower` mirrors a gun facing left
+  const out = ends.map(([x, y]) => ({ x: cx + (x * cos - y * up * sin) * r, y: cy + (x * sin + y * up * cos) * r, side: y * up }));
+  if (at.length === 1) {
+    const n = nextBarrel.get(tower) ?? 0;
+    nextBarrel.set(tower, (n + 1) % out.length);
+    return [out[n % out.length]];
+  }
+  out.sort((p, q) => p.side - q.side);
+  const turn = (p) => { const d = Math.atan2(p.y - cy, p.x - cx) - a; return Math.atan2(Math.sin(d), Math.cos(d)); };
+  const order = at.map((p, i) => i).sort((i, j) => turn(at[i]) - turn(at[j]));
+  return at.map((p, i) => out[order.indexOf(i) % out.length]);
 }
+let volley = null;                           // the ends this volley's shots leave from
 
 const fx = {
   kill(x, y, type) { gfx.burst(x, y, E.ENEMY_TYPES[type].col, 12); audio.hit(); },
@@ -728,7 +753,8 @@ const fx = {
   early(pay, wave) { sayNote(`Wave ${wave} beaten early +${pay}`); },
   /* Hitscan classes only — Breaker throws a real round now and comes through
      `launch`/`impact` instead. */
-  shot(x, y, target, type, kit) {
+  shot(x, y, target, type, tower, i, targets) {
+    if (!i) volley = fireFrom(tower, targets.map(lanePos));
     if (!reduce) {
       const p = lanePos(target);
       /* `type` rides along so each class can discharge in its own way. A
@@ -736,7 +762,7 @@ const fx = {
          is the only chance to say which tower fired — and with three classes on
          one board, that is worth spending a few strokes on. */
       const life = type === 'coil' ? .11 : .08;
-      const m = muzzle(x, y, p, type, kit);
+      const m = volley[i];
       beams.push({ x1: m.x, y1: m.y, x2: p.x, y2: p.y, col: E.TOWER_TYPES[type].col, type, life, max: life });
     }
     audio.fire();
@@ -745,8 +771,11 @@ const fx = {
      (`world.slugs`), drawn where the simulation actually has it — so what the
      player watches crossing the gap *is* the thing that will do the damage,
      rather than an animation racing a hit that already happened. */
-  launch(x, y, type) {
-    if (!reduce) beams.push({ x1: x, y1: y, type: 'muzzle', col: E.TOWER_TYPES[type].col, life: .12, max: .12 });
+  launch(x, y, type, tower, rounds) {
+    fireFrom(tower, rounds.map(g => lanePos(g.target))).forEach((m, i) => {
+      thrown.set(rounds[i], { x, y, dx: m.x - x, dy: m.y - y });
+      if (!reduce) beams.push({ x1: m.x, y1: m.y, type: 'muzzle', col: E.TOWER_TYPES[type].col, life: .12, max: .12 });
+    });
     audio.fire();
   },
   /* A shot forking to a second target. A hard, straight, white-cored bolt —
@@ -1589,7 +1618,7 @@ $('go').addEventListener('click', () => {
 function startFreshRun() {
   const d = readDifficulty();
   E.resetGame(world, { difficulty: d, routeIndex: nextRoute(d) });
-  barrelOut.clear(); readyHold.clear();
+  barrelOut.clear(); readyHold.clear(); fireHold.clear();
   clearRun(GAME_ID);
   runCounted = false;
 }
@@ -2100,11 +2129,12 @@ function stepTowerArt(dt) {
     const d = Math.sign(want - now) * BARREL_SPEED * dt;
     barrelOut.set(key, Math.abs(want - now) <= Math.abs(d) ? want : now + d);
 
-    stepAim(t, key, dt);
+    const still = (fireHold.get(key) ?? 0) - dt;
+    if (still > 0) fireHold.set(key, still); else { fireHold.delete(key); stepAim(t, key, dt); }
   }
   // a sold tower must not leave its barrel behind for the next one built there
   for (const k of [...barrelOut.keys()]) if (!live.has(k)) {
-    barrelOut.delete(k); readyHold.delete(k); aimAngle.delete(k);
+    barrelOut.delete(k); readyHold.delete(k); aimAngle.delete(k); fireHold.delete(k);
   }
 }
 
@@ -2112,6 +2142,9 @@ function stepTowerArt(dt) {
    barrel extension — the engine has an opinion about what a tower *shoots*
    (`t.aim`), not about which way a drawing faces between shots. */
 const aimAngle = new Map();
+/* A gun that has just fired keeps its bearing for a beat; see `fireFrom`. */
+const FIRE_HOLD = .1;
+const fireHold = new Map();        // cell key -> seconds of holding still left
 const TRAVERSE = 9;                // radians/sec the barrel can swing
 
 /** The angle a tower should be facing, or null if there is nothing to face.
@@ -2189,15 +2222,16 @@ function drawTower(t) {
     ctx.restore();
   };
   if (t.type !== 'coil') arm();
+  else blit(name + ':arm', half, cx, cy, g => Art.drawArm(g, 'coil', r, t.kit));   // windings, which never turn
   blit(t.type + ':ball', half, cx, cy, g => Art.drawBall(g, t.type, 0, 0, r, false));
   if (out > .01) {
     ctx.globalAlpha = out;
     blit(t.type + ':lit', half, cx, cy, g => Art.drawBall(g, t.type, 0, 0, r, true));
     ctx.globalAlpha = 1;
   }
-  if (t.type === 'coil') {                           // its rings go round the ball
-    ctx.globalAlpha = .55 + .45 * out;
-    blit(name + ':arm', half, cx, cy, g => Art.drawArm(g, 'coil', r, t.kit));
+  if (t.type === 'coil' && out > .01) {              // awake, its field glows over all of it
+    ctx.globalAlpha = out;
+    blit(name + ':field', half, cx, cy, g => Art.drawField(g, r, t.kit));
     ctx.globalAlpha = 1;
   }
 
@@ -2339,20 +2373,33 @@ function drawEnemy(e, p) {
  *  to get there. Drawing it from `world.slugs` rather than from an animation is
  *  the point: the dash on screen is the object that will land, so a slug still
  *  in the air is a hit that has not been dealt yet. Heading comes from where it
- *  is going, so a round that is chasing a moving target visibly leads it. */
+ *  is going, so a round that is chasing a moving target visibly leads it.
+ *
+ *  The engine flies a round from the middle of its tower. It is drawn leaving
+ *  the barrel, and that offset shrinks to nothing by the time it lands. */
+const thrown = new WeakMap();      // round -> where it began, and its barrel's offset
+function slugAt(g) {
+  const s = thrown.get(g);
+  if (!s) return { x: g.x, y: g.y, flown: 99 };
+  const flown = Math.hypot(g.x - s.x, g.y - s.y), left = Math.hypot(g.tx - g.x, g.ty - g.y);
+  const k = left / (flown + left || 1);
+  const x = g.x + s.dx * k, y = g.y + s.dy * k;
+  return { x, y, flown: Math.hypot(x - s.x - s.dx, y - s.y - s.dy) };
+}
 function drawSlugs() {
   for (const g of world.slugs) {
-    const dx = g.tx - g.x, dy = g.ty - g.y;
+    const at = slugAt(g);
+    const dx = g.tx - at.x, dy = g.ty - at.y;
     const d = Math.hypot(dx, dy) || 1;
     const ux = dx / d, uy = dy / d;
     const col = E.TOWER_TYPES[g.type].col;
     const big = g.kit === 'siege' ? 1.7 : g.kit === 'triple' ? .7 : 1;
-    const tail = Math.min(11 * big, d);          // never overshoot what is left to fly
+    const tail = Math.min(11 * big, d, at.flown);   // no longer than it has flown, or has left
     glowStroke(ctx, c => {
-      c.moveTo(g.x - ux * tail, g.y - uy * tail);
-      c.lineTo(g.x, g.y);
+      c.moveTo(at.x - ux * tail, at.y - uy * tail);
+      c.lineTo(at.x, at.y);
     }, col, 4.6 * big, GLOW_PASSES_CHEAP, 1);
-    glowDot(ctx, g.x, g.y, 2.6 * big, '#ffffff', .8);
+    glowDot(ctx, at.x, at.y, 2.6 * big, '#ffffff', .8);
   }
 }
 
@@ -2417,6 +2464,7 @@ function drawBeams() {
       glowStroke(ctx, line, b.col, 2.2, undefined, fade);
       glowStroke(ctx, line, '#ffffff', 0.9, [[1, .85]], fade);
       glowDot(ctx, b.x2, b.y2, 3, b.col, fade);
+      glowDot(ctx, b.x1, b.y1, 2.6, '#ffffff', fade * .8);      // which barrel it left
     }
   }
 }

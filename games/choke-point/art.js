@@ -45,51 +45,66 @@ export function drawVehicle(g, type, x, y, s, a = 0, left = undefined) {
 /* ---------- spheres ---------- */
 /* Emplacements from above. One unit = the ball's radius. */
 const pad = (g, R, n) => { g.beginPath(); g.ellipse(.45, .6, R + .2, R + .05, 0, 0, TAU); g.fillStyle = 'rgba(3,6,8,.5)'; g.fill(); disc(g, 0, 0, R, lg(g, -R, -R, R, R, '#8d9896', '#4b5553', '#232b2a')); ring(g, 0, 0, R * .8, 'rgba(5,9,9,.65)', .09); ring(g, 0, 0, R, '#10171a', .09); for (let i = 0; i < n; i++) { const t = i / n * TAU; disc(g, Math.cos(t) * R * .9, Math.sin(t) * R * .9, .08, '#d2dbdb'); } };
+/* A Coil's winding, seen from above like the pad it is bolted to: a round copper
+   hoop about the ball, lit from the top left, with its turns showing. */
+const winding = (g, R, c = '#c98a4a', hi = '#ffd9ae') => {
+  ring(g, .05, .07, R, 'rgba(3,6,8,.55)', .3); ring(g, 0, 0, R, '#150d06', .27);
+  ring(g, 0, 0, R, lg(g, -R, -R, R, R, hi, c, mix(c, '#05080c', .55)), .2);
+  const n = Math.round(R * 22);
+  for (let i = 0; i < n; i++) { const t = i / n * TAU, x = Math.cos(t), y = Math.sin(t); seam(g, [[x * (R - .1), y * (R - .1)], [x * (R + .1), y * (R + .1)]], 'rgba(40,20,6,.55)', .035); }
+};
+/** Four clamps from the ball out over the windings, each with its insulator. */
+const clamps = (g, from, to) => { for (let i = 0; i < 4; i++) { g.save(); g.rotate(i * H + H / 2); box(g, from, -.17, to - from, .34, '#0b0f12'); box(g, from + .04, -.13, to - from - .08, .26, '#6c7883'); box(g, from + .04, -.13, to - from - .08, .08, '#a9b5bd'); disc(g, (from + to) / 2, 0, .13, '#1c2810'); disc(g, (from + to) / 2, 0, .085, '#d8ff8a'); g.restore(); } };
 const towers = {
   node: ['#5fabe2', 1.5, g => { box(g, -1.75, -.5, .7, 1, '#3e4b36'); box(g, -1.75, -.5, .7, .12, '#94a67c'); }, g => { for (const y of [-.44, .44]) { tube(g, .2, y, 2.1, .26, '#c3d2dc'); collar(g, .7, y, .35, .42); collar(g, 2.1, y, .3, .4); } }, g => { box(g, -.1, -.16, .5, .32, '#0c1b24'); box(g, .12, -.09, .2, .18, '#aef0ff'); }],
   breaker: ['#d9523c', 1.42, g => { [-1, 1].forEach(s => { box(g, -1.7, s * .75 - .2, .8, .4, '#5b2a20'); for (let i = 0; i < 3; i++) disc(g, -1.55 + i * .24, s * .75, .1, '#ffcf8a'); }); }, g => { tube(g, -.1, 0, 1.9, .95, '#b34a38'); collar(g, .7, 0, .28, 1.14); collar(g, 1.7, 0, .36, 1.2); box(g, 2.04, -.4, .06, .8, '#05080b'); [-.66, .66].forEach(y => tube(g, .2, y, 1.1, .18, '#c9d2d9')); }, g => { box(g, -.55, -.18, .4, .36, '#33120c'); }],
-  coil: ['#a3d343', 1.6, g => { for (let i = 0; i < 4; i++) { const t = i * H + .78; box(g, Math.cos(t) * 1.3 - .17, Math.sin(t) * 1.3 - .17, .34, .34, '#2c3a18'); disc(g, Math.cos(t) * 1.3, Math.sin(t) * 1.3, .13, '#d8ff8a'); } }, g => { for (const R of [1.62, 1.28]) { g.save(); g.scale(1, .55); ring(g, 0, 0, R, '#0d1408', .26); ring(g, 0, 0, R, '#c98a4a', .18); ring(g, 0, -.05, R, '#ffd2a0', .05); g.restore(); } glow(g, 0, 0, 2.3, '#a8d84a', .32); }, g => { disc(g, 0, -.1, .3, '#efffd0'); glow(g, 0, -.1, .9, '#d8ff8a', .8); }],
+  coil: ['#a3d343', 1.6, () => {}, g => { winding(g, 1.23); winding(g, 1.52); clamps(g, 1.08, 1.68); }, g => { disc(g, 0, -.1, .3, '#efffd0'); glow(g, 0, -.1, .9, '#d8ff8a', .8); }],
   sever: ['#e654bf', 1.6, g => { box(g, -1.7, -.35, .6, .7, '#3b2436'); lamp(g, -1.4, 0, .1, '#ff8adc'); }, g => { g.beginPath(); g.arc(.2, 0, 1.75, -1.05, 1.05); g.arc(-.35, 0, 1.55, .92, -.92, true); g.closePath(); g.fillStyle = lg(g, 0, -1.5, 0, 1.5, '#ffd3f2', '#c04a9f', '#4b1a3e'); g.fill(); g.strokeStyle = '#14080f'; g.lineWidth = .06; g.stroke(); for (const t of [-.7, -.25, .25, .7]) seam(g, [[Math.cos(t) * 1.2, Math.sin(t) * 1.45], [.2 + Math.cos(t) * 1.7, Math.sin(t) * 1.7]], 'rgba(30,8,24,.7)', .05); tube(g, .6, 0, 1.7, .13, '#d5dbe0'); disc(g, 2.35, 0, .17, '#fff'); glow(g, 2.35, 0, .8, '#ff5fd0', .9); }, g => { ring(g, 0, 0, .42, '#2a0c22', .1); disc(g, 0, 0, .2, '#ffd3f2'); }],
 };
 
 /* A kit changes what a tower does, so it changes what it looks like: its own
-   gun, and ammunition on the pad that fits it. `reach` is where shots leave. */
+   gun, and ammunition on the pad that fits it. `muzzles` is the end of
+   each barrel, where its shots leave; without it the kit keeps its class's. */
 const oneShell = (g, y, k) => { box(g, -1.78, y - k * .5, .3 + k * .5, k, '#8a651f'); box(g, -1.78, y - k * .5, .3 + k * .5, k * .3, '#ffe08a'); poly(g, [[-1.48 + k * .5, y - k * .5], [-1.1 + k * .5, y], [-1.48 + k * .5, y + k * .5]], '#c3ccd4'); };
 const kits = {
   node: {
     // one long gun on a brace, and a sight along the top of it
-    long: { reach: 3.2, arm: g => { tube(g, .2, 0, 3, .34, '#c3d2dc'); collar(g, .6, 0, .5, .56); collar(g, 1.7, 0, .2, .46); collar(g, 2.95, 0, .3, .54); tube(g, .5, -.5, 1.2, .2, '#59656f'); disc(g, 1.72, -.5, .13, '#aef0ff'); seam(g, [[.7, .5], [1.75, .24]], '#59656f', .12); },
+    long: { muzzles: [[3.25, 0]], arm: g => { tube(g, .2, 0, 3, .34, '#c3d2dc'); collar(g, .6, 0, .5, .56); collar(g, 1.7, 0, .2, .46); collar(g, 2.95, 0, .3, .54); tube(g, .5, -.5, 1.2, .2, '#59656f'); disc(g, 1.72, -.5, .13, '#aef0ff'); seam(g, [[.7, .5], [1.75, .24]], '#59656f', .12); },
       pad: g => oneShell(g, 0, .42) },
     // the pair turned out from each other, each with a box of its own
-    twin: { reach: 2.2, arm: g => { for (const s of [-1, 1]) { g.save(); g.rotate(s * .34); tube(g, .2, s * .3, 1.95, .26, '#c3d2dc'); collar(g, .7, s * .3, .35, .42); collar(g, 1.95, s * .3, .3, .4); g.restore(); } },
+    twin: { muzzles: [-1, 1].map(s => [2.25 * Math.cos(.34) - .3 * Math.sin(.34), s * (2.25 * Math.sin(.34) + .3 * Math.cos(.34))]), arm: g => { for (const s of [-1, 1]) { g.save(); g.rotate(s * .34); tube(g, .2, s * .3, 1.95, .26, '#c3d2dc'); collar(g, .7, s * .3, .35, .42); collar(g, 1.95, s * .3, .3, .4); g.restore(); } },
       pad: g => { for (const y of [-.95, .38]) { box(g, -1.6, y, .6, .56, '#3e4b36'); box(g, -1.6, y, .6, .1, '#94a67c'); } } },
   },
   breaker: {
-    siege: { reach: 1.95, arm: g => { tube(g, -.1, 0, 1.75, 1.35, '#b34a38'); collar(g, .5, 0, .3, 1.56); collar(g, 1.5, 0, .42, 1.66); box(g, 1.9, -.6, .07, 1.2, '#05080b'); },
+    siege: { muzzles: [[1.97, 0]], arm: g => { tube(g, -.1, 0, 1.75, 1.35, '#b34a38'); collar(g, .5, 0, .3, 1.56); collar(g, 1.5, 0, .42, 1.66); box(g, 1.9, -.6, .07, 1.2, '#05080b'); },
       pad: g => { oneShell(g, -.72, .56); oneShell(g, .72, .56); } },
-    triple: { reach: 2, arm: g => { for (const y of [-.62, 0, .62]) { tube(g, .1, y, 1.8, .46, '#b34a38'); box(g, 1.86, y - .17, .06, .34, '#05080b'); } plate(g, .8, -.95, .3, 1.9, '#77848f', .06); },
+    triple: { muzzles: [-.62, 0, .62].map(y => [1.92, y]), arm: g => { for (const y of [-.62, 0, .62]) { tube(g, .1, y, 1.8, .46, '#b34a38'); box(g, 1.86, y - .17, .06, .34, '#05080b'); } plate(g, .8, -.95, .3, 1.9, '#77848f', .06); },
       pad: g => { for (const s of [-1, 1]) for (let i = 0; i < 3; i++) oneShell(g, s * (.32 + i * .3), .24); } },
   },
   coil: {
     // a cold tank feeds it, and the rings frost over
-    freeze: { reach: .9, arm: g => { for (const R of [1.62, 1.28]) { g.save(); g.scale(1, .55); ring(g, 0, 0, R, '#0d1408', .26); ring(g, 0, 0, R, '#8fd4ea', .18); ring(g, 0, -.05, R, '#ffffff', .06); g.restore(); } for (let i = 0; i < 6; i++) { const t = i / 6 * TAU; seam(g, [[Math.cos(t) * .9, Math.sin(t) * .9], [Math.cos(t) * 1.75, Math.sin(t) * 1.75]], '#e4faff', .09); } glow(g, 0, 0, 2.3, '#9fe6ff', .4); },
+    freeze: { arm: g => { winding(g, 1.23, '#8fd4ea', '#ffffff'); winding(g, 1.52, '#8fd4ea', '#ffffff'); clamps(g, 1.08, 1.68); for (let i = 0; i < 6; i++) { const t = i / 6 * TAU; seam(g, [[Math.cos(t) * .9, Math.sin(t) * .9], [Math.cos(t) * 1.75, Math.sin(t) * 1.75]], '#e4faff', .09); } },
       pad: g => { tube(g, -1.75, .1, .9, .5, '#8fd4ea'); collar(g, -1.4, .1, .12, .56); } },
     // masts round the pad throw the pulse outward
-    field: { reach: .9, arm: g => { g.save(); g.scale(1, .55); ring(g, 0, 0, 1.28, '#0d1408', .26); ring(g, 0, 0, 1.28, '#c98a4a', .18); g.restore(); for (let i = 0; i < 6; i++) { const t = i / 6 * TAU, x = Math.cos(t) * 1.7, y = Math.sin(t) * 1.7; seam(g, [[x * .55, y * .55], [x, y]], '#59656f', .14); disc(g, x, y, .24, '#2c3a18'); disc(g, x, y, .15, '#d8ff8a'); } glow(g, 0, 0, 2.6, '#a8d84a', .4); }, pad: null },
+    field: { arm: g => { winding(g, 1.23); for (let i = 0; i < 6; i++) { const t = i / 6 * TAU, x = Math.cos(t) * 1.7, y = Math.sin(t) * 1.7; seam(g, [[x * .55, y * .55], [x, y]], '#59656f', .14); disc(g, x, y, .24, '#2c3a18'); disc(g, x, y, .15, '#d8ff8a'); } }, pad: null },
   },
   sever: {
     // a cutting head in place of the dish
-    strip: { reach: 2.5, arm: g => { tube(g, .3, 0, 1.6, .4, '#c04a9f'); collar(g, .8, 0, .3, .62); for (const s of [-1, 1]) poly(g, [[1.4, s * .2], [2.1, s * .86], [2.6, s * .12], [2, s * .3]], '#d5dbe0'); glow(g, 2.4, 0, .8, '#ff5fd0', .9); disc(g, 2.4, 0, .13, '#fff'); }, pad: null },
+    strip: { muzzles: [[2.4, 0]], arm: g => { tube(g, .3, 0, 1.6, .4, '#c04a9f'); collar(g, .8, 0, .3, .62); for (const s of [-1, 1]) poly(g, [[1.4, s * .2], [2.1, s * .86], [2.6, s * .12], [2, s * .3]], '#d5dbe0'); glow(g, 2.4, 0, .8, '#ff5fd0', .9); disc(g, 2.4, 0, .13, '#fff'); }, pad: null },
     // a dish that carries charges, and more of them on the pad
-    burst: { reach: 2.35, arm: g => { towers.sever[3](g); for (const y of [-.62, .62]) { tube(g, .3, y, 1, .34, '#7a2030'); disc(g, 1.32, y, .15, '#ffb566'); } },
+    burst: { arm: g => { towers.sever[3](g); for (const y of [-.62, .62]) { tube(g, .3, y, 1, .34, '#7a2030'); disc(g, 1.32, y, .15, '#ffb566'); } },
       pad: g => { for (let i = 0; i < 3; i++) { disc(g, -1.38, -.5 + i * .5, .22, '#7a2030'); disc(g, -1.38, -.5 + i * .5, .1, '#ffb566'); } } },
   },
 };
 const kitArt = (type, kit) => kits[type]?.[kit] || null;
 /** Every kit that has a drawing, for the test that says every kit must. */
 export const KIT_ART = Object.fromEntries(Object.entries(kits).map(([t, k]) => [t, Object.keys(k)]));
-/** How far a tower's gun reaches from the ball's centre, in ball radii. */
-export const gunReach = (type, kit) => kitArt(type, kit)?.reach ?? GUN_REACH[type];
+/* The end of every barrel as `drawArm` draws it, in ball radii, top one first.
+   A Coil has no barrel: its shots leave the outer ring (`RING`) instead. */
+const MUZZLES = { node: [[2.4, -.44], [2.4, .44]], breaker: [[2.1, 0]], sever: [[2.35, 0]] };
+export const muzzles = (type, kit) => kitArt(type, kit)?.muzzles ?? MUZZLES[type] ?? null;
+/** The outside of a Coil's outer ring, in ball radii. */
+export const RING = 1.62;
 
 /** The ball's radius for a class, as a share of the cell. */
 export const TOWER_BALL = { node: .225, breaker: .27, coil: .225, sever: .225 };
@@ -109,6 +124,8 @@ export function drawPad(g, type, x, y, r, kit) {
 export function drawArm(g, type, r, kit) {
   g.save(); g.scale(r, r); (kitArt(type, kit)?.arm || towers[type][3])(g); g.restore();
 }
+/** A Coil's field, over the whole machine while it is awake. */
+export const drawField = (g, r, kit) => glow(g, 0, 0, r * 2.4, kit === 'freeze' ? '#9fe6ff' : '#a8d84a', kit ? .4 : .28);
 /** How far an arm draws back into the ball at rest, in ball radii. */
 export const GUN_SLIDE = { node: 1.15, breaker: 1, coil: 0, sever: .35 };
 /** The ball. Asleep it is dull; awake it is lit, with its optics on. */
