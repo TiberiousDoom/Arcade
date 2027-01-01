@@ -285,6 +285,29 @@ export const HOURS = [
 ];
 export const hourFor = (wave) => Math.floor(wave / 10) % HOURS.length;
 
+/* The last stretch of the lane is an alarm, so it is dark until there is
+   something to warn about: always lit, it read as a fault (v76 feedback).
+   It starts as the front of a column turns on to the bottom row, a few seconds
+   out at any wave, and is full once the front is on the stretch itself. */
+const ALARM_LEN = 190, ALARM_FROM = 678;
+/** 0 while every column is far off, then .35 up to 1. `front` is the furthest
+ *  any column has got along the path. */
+export function laneAlarm(front, pathLen) {
+  const left = pathLen - front;
+  if (left > ALARM_FROM) return 0;
+  return Math.min(1, .35 + .65 * (ALARM_FROM - left) / (ALARM_FROM - ALARM_LEN));
+}
+/** `t` is seconds, for the pulse; null holds it steady for reduced motion. */
+export function drawLaneAlarm(g, path, pathLen, atS, k, t) {
+  if (!k) return;
+  const beat = t === null ? 1 : .7 + .3 * Math.sin(t * 9);
+  for (let s = Math.ceil((pathLen - ALARM_LEN) / 21) * 21; s < pathLen - 30; s += 21) {
+    const p = atS(path, pathLen, s + .01);
+    disc(g, p.x, p.y, 2 + k * beat, `rgba(255,120,84,${(k * (.5 + .5 * beat)).toFixed(3)})`);
+    glow(g, p.x, p.y, 8 + 7 * k * beat, '#ff6b4d', .6 * k * beat);
+  }
+}
+
 /** Everything on the board that never moves. `path` is the engine's. */
 export function paintField(g, L, path, pathLen, atS, hour) {
   const { W, H, FLOOR } = L, T = HOURS[hour], r = seeded(7);
@@ -302,9 +325,8 @@ export function paintField(g, L, path, pathLen, atS, hour) {
 
   paintMothership(g);
 
-  // the flight lane: beacons rather than a pipe, red once it is nearly on you
-  const last = pathLen - 190;
-  for (let s = 0; s < pathLen - 30; s += 21) { const p = atS(path, pathLen, s + .01), hot = s > last; disc(g, p.x, p.y, hot ? 2.6 : 1.9, hot ? 'rgba(255,120,84,.95)' : 'rgba(150,190,230,.4)'); if (hot) glow(g, p.x, p.y, 11, '#ff6b4d', .5); }
+  // the flight lane: beacons rather than a pipe. `drawLaneAlarm` reddens the end
+  for (let s = 0; s < pathLen - 30; s += 21) { const p = atS(path, pathLen, s + .01); disc(g, p.x, p.y, 1.9, 'rgba(150,190,230,.4)'); }
 
   // the far ridge and the city you are covering
   const crest = (x) => ground - 26 - 18 * (1 - ((x - W / 2) / (W / 2)) ** 2);

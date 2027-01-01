@@ -94,6 +94,7 @@ function render() {
   $('aimVal').textContent = -$('aim').value + '°'; $('hpVal').textContent = q * 100 + '%';
   const g = board;
   Art.paintField(g, L, path, pathLen, E.atS, hour);
+  Art.drawLaneAlarm(g, path, pathLen, E.atS, 1, null);
   for (let i = 0; i < 40; i++) {
     const s = 2400 - i * 42, p = E.atS(path, pathLen, s), n = E.atS(path, pathLen, s + 2), kind = i ? kinds[(i * 5) % (kinds.length - 1)] : 'head';
     const turn = Math.round(Math.atan2(n.y - p.y, n.x - p.x) / (Math.PI / 2)) * Math.PI / 2;

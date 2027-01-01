@@ -994,3 +994,30 @@ test('every research card has the same parts in the same order, at every stage',
   }
   assert.deepEqual(g.errors, []);
 });
+
+test('the end of the lane is dark until a column reaches the bottom row, then reddens', async () => {
+  // the dots are near the bottom of a board bigger than the harness's default
+  const g = await bootAndStart(SHELL, { width: 1200, height: 2400 });
+  const { world, E } = g;
+  const col = world.chains[0], { path, pathLen, L } = world;
+  const cv = g.window.document.getElementById('cv'), k = cv.width / L.W;
+  const spot = E.atS(path, pathLen, Math.ceil((pathLen - 190) / 21) * 21 + 105.01);
+  let t = 1000;
+  const red = (s, chains = [col]) => {          // red over blue at one of the last beacons
+    world.chains = chains; col.s = s;
+    g.frame(t += 1);
+    const [r, , b] = g.surface.getContext('2d').getImageData(Math.round(spot.x * k), Math.round(spot.y * k), 1, 1).data;
+    return r - b;
+  };
+  const row = path.at(-3).s;                    // where the bottom row begins
+  const dark = red(600);
+  assert.equal(red(row - 60), dark, 'a column one row up changes nothing');
+  assert.ok(red(row + 40) > dark + 20, 'turning on to the bottom row lights it');
+  assert.ok(red(row + 480) > dark + 80, 'and it is bright by the time the column is there');
+  assert.equal(red(600), dark, 'a column knocked back puts it out');
+
+  // the furthest column decides, whichever order they are in
+  const far = { ...col, segs: [...col.segs], s: row + 480 };
+  assert.ok(red(600, [col, far]) > dark + 80);
+  assert.deepEqual(g.errors, []);
+});
