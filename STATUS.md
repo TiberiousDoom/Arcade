@@ -33,6 +33,13 @@ The middle gun's searchlight moved on to the cradle. An overheated gun has a red
 
 From the same screenshot: the power-up badges (Shield, Pierce) covered part of the last gun's card in the shop. They have a row of their own there now, above the cards.
 
+Two ways Choke Point lost a run, found after one was reported lost:
+
+- **Continue on a run played on past its win started over.** The start button read `world.won`, which stays true. It now asks whether the victory banner is up.
+- **Towers placed before wave 1 were not saved.**
+
+An update still clears an unfinished run in every game (`loadRun` drops a save from another build). That was probably the run that was lost, and the player is fine with it, so it is unchanged. Releasing costs a run in progress: say so first.
+
 ## v77 — The red dots are an alarm (2027-01-01)
 
 Asked from the phone at wave 28: "what's up with those little red dots?" They marked the last stretch before the breach line, but were lit all the time, so they read as a fault. Now they look like the rest of the path until the front of a column turns on to the bottom row. Then they redden and pulse, brighter as it gets closer, and go out if it is knocked back. With reduced motion they redden without pulsing. Drawing only; no rule changed.

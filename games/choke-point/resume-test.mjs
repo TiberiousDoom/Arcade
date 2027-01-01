@@ -161,3 +161,67 @@ test('Space does not start waves behind the menu', async () => {
   press();
   assert.equal(g.world.wave, 1);
 });
+
+/** Put `n` nodes on the first cells that will take one. */
+function place({ world, E }, n) {
+  for (let i = 0; world.towers.length < n && i < world.L.ROWS * world.L.COLS; i++) {
+    E.buildTower(world, i % world.L.COLS, Math.floor(i / world.L.COLS), 'node');
+  }
+  assert.equal(world.towers.length, n, 'setup: towers placed');
+}
+
+/** Leave the page, and boot again with what it stored. */
+async function leaveAndReturn(g) {
+  g.window.dispatchEvent(new g.window.Event('pagehide'));
+  const stored = g.window.localStorage.getItem('arcade:run:choke-point');
+  return { stored, next: await bootGame(SHELL, { storage: stored ? { 'arcade:run:choke-point': stored } : null }) };
+}
+
+test('a run played on past its win comes back, and the win still leads to a fresh one', async () => {
+  const g = await bootAndStart(SHELL);
+  const { world, E } = g;
+  let t = 1000;
+  // win for real, through the frame loop
+  world.wave = E.winWave(world.difficulty);
+  world.justWon = world.won = true;
+  g.frame(t += 16);
+  assert.match(g.window.document.querySelector('#banner h2').textContent, /Circuit Held/);
+  // keep going
+  [...g.window.document.querySelectorAll('#banner button')].find(b => /keep|continue/i.test(b.textContent)).click();
+  world.wave += 3; world.score = 900;
+  place(g, 1);
+  const wave = world.wave;
+  const { next } = await leaveAndReturn(g);
+  next.window.document.getElementById('go').click();
+  assert.equal(next.world.wave, wave, 'Continue brings it back');
+  assert.equal(next.world.score, 900);
+  assert.equal(next.world.towers.length, 1);
+  assert.ok(next.window.localStorage.getItem('arcade:run:choke-point'), 'and the save is still there');
+
+  // whereas the main button on the victory banner starts again
+  next.world.justWon = true;
+  next.frame(5000);
+  next.window.document.getElementById('go').click();
+  assert.equal(next.world.wave, 0);
+  assert.equal(next.world.won, false);
+});
+
+test('towers placed before the first wave are kept, and an empty board is not', async () => {
+  const empty = await leaveAndReturn(await bootAndStart(SHELL));
+  assert.equal(empty.stored, null, 'nothing to come back to');
+
+  const g = await bootAndStart(SHELL);
+  const { world, E } = g;
+  place(g, 2);
+  const left = world.components;
+  const { next } = await leaveAndReturn(g);
+  assert.match(next.window.document.getElementById('hint').textContent, /You left off at the start, towers placed\./);
+  next.window.document.getElementById('go').click();
+  assert.equal(next.world.towers.length, 2);
+  assert.equal(next.world.components, left);
+  assert.equal(next.world.wave, 0);
+  next.E.startWave(next.world);
+  next.frame(1000); next.frame(1016);
+  assert.equal(next.world.wave, 1, 'and the first wave starts as usual');
+  assert.deepEqual(next.errors, []);
+});

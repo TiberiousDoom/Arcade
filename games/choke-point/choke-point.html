@@ -1546,7 +1546,8 @@ function showBanner(h, p, btn) {
   $('hint').innerHTML = p;
   $('go').textContent = btn;
 }
-function hideBanner() { $('banner').classList.add('hide'); }
+let onWinBanner = false;
+function hideBanner() { onWinBanner = false; $('banner').classList.add('hide'); }
 
 $('pickClose').addEventListener('click', closePicker);
 
@@ -1574,9 +1575,10 @@ $('go').addEventListener('click', () => {
   // a new run picks up whatever difficulty is currently selected; the armory
   // carries over untouched, which is the whole point of it
   contBtnEl.remove();
-  // `won` covers the victory banner, where the run is finished but the core
-  // never broke — the button there starts the next circuit, not a resume
-  if (world.over || world.won) startFreshRun();
+  // on the victory banner the run is finished but the core never broke, and the
+  // button starts the next circuit. Not `world.won`: that stays true for a run
+  // played on past its win, and Continue then wiped the run it had just restored
+  if (world.over || onWinBanner) startFreshRun();
   if (!runCounted) countRun();
   world.running = true;
   gfx.clear();
@@ -1674,6 +1676,7 @@ function onVictory() {
       ? `${E.TOWER_TYPES[r.key].name} unlocked.`
       : `${TRACK_LABEL[r.key]} unlocked in the armory.`);
   }
+  onWinBanner = true;
   showBanner('Circuit Held', bits.join(' '), opened.route ? 'Next circuit' : 'New run');
   $('go').after(contBtnEl);
   syncDifficultyUI();
@@ -1710,11 +1713,11 @@ function dropResumeOffer() {
  * must leave it alone. */
 function saveNow() {
   if (world.over) { clearRun(GAME_ID); return; }
-  // `running` is false and `wave` is 0 on a board nobody has played yet, which
-  // is the banner-offering-Continue case above: nothing to save, nothing to
-  // destroy either.
-  if (!world.running || !world.wave) return;
-  saveRun(GAME_ID, E.snapshot(world), `Wave ${world.wave} · ${world.score}`);
+  // `running` is false on a board nobody has played yet, which is the
+  // banner-offering-Continue case above: nothing to save, nothing to destroy
+  // either. Towers placed before wave 1 are worth keeping; an empty board is not.
+  if (!world.running || (!world.wave && !world.towers.length)) return;
+  saveRun(GAME_ID, E.snapshot(world), world.wave ? `Wave ${world.wave} · ${world.score}` : 'the start, towers placed');
 }
 
 // visibilitychange is the one that actually fires when a phone backgrounds an
