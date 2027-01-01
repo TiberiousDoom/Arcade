@@ -1021,3 +1021,43 @@ test('the end of the lane is dark until a column reaches the bottom row, then re
   assert.ok(red(600, [col, far]) > dark + 80);
   assert.deepEqual(g.errors, []);
 });
+
+test('every barrel is gripped by a solid socket on the ball', async () => {
+  const g = await bootAndStart(SHELL);
+  const { E } = g;
+  const Art = await import('./art.js');
+  const ctx = g.surface.getContext('2d');
+  for (const type of E.GUN_KEYS) {
+    for (const kit of [undefined, ...Object.keys(E.KITS[type])]) {
+      const order = [];
+      Art.drawGun(ctx, type, 20, -1, [], { kit, put: (name) => order.push(name.split(':')[0]) });
+      assert.deepEqual(order, ['mount', 'arm', 'ball', 'socket'], `${type} ${kit}`);
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, 600, 600); ctx.translate(200, 300);
+      Art.drawGun(ctx, type, 100, 0, [], { kit });
+      ctx.restore();
+      // along the barrel from the flange to the lip: bare steel, with no hole
+      // and none of the ball's colour (the joins are thin dark lines)
+      let dark = 0;
+      for (let x = 34; x <= 104; x++) {
+        const [r, gr, b] = ctx.getImageData(200 + x, 300, 1, 1).data;
+        if (r + gr + b < 120) dark++;
+        else assert.ok(Math.max(r, gr, b) - Math.min(r, gr, b) < 40, `${type} ${kit} shows through at ${x}`);
+      }
+      assert.ok(dark <= 8, `${type} ${kit} has a dark gap ${dark} wide`);
+    }
+  }
+});
+
+test('power-up badges get their own row in the shop, and the corner on the board', async () => {
+  const g = await bootAndStart(SHELL);
+  const { world } = g, doc = g.window.document;
+  const words = (id) => doc.getElementById(id).textContent;
+  world.shieldCharges = 3;
+  g.frame(1000);
+  assert.equal(words('fxbar'), 'Shield ×3');
+  assert.equal(words('shopFx'), '');
+  world.shopOpen = true;
+  g.frame(1016); g.frame(1032);
+  assert.equal(words('fxbar'), '', 'nothing floats over the cards');
+  assert.equal(words('shopFx'), 'Shield ×3');
+});
