@@ -122,7 +122,7 @@
      the longest state in a list ("142 · −80") set the column for every row and
      the branch names beside them were ellipsised to fit. Fixed, the text column
      is the same on every row and nothing moves when a price changes. */
-  .branch.buyRow .buy{width:76px;flex:0 0 76px;min-height:44px;padding:10px 6px;font-size:10px;
+  .branch.buyRow .buy{width:76px;flex:0 0 76px;min-height:44px;padding:10px 4px;font-size:10px;
     display:flex;align-items:center;justify-content:center}
   /* current → next for the tier on offer, under the name and pips. Small and
      dim: it answers "is this worth 142 scrap" on the one glance you give it
@@ -311,9 +311,9 @@
   #battery .scout h3,.rpHead b{font-size:13px;line-height:1.2;letter-spacing:.06em}
   #battery .rpHead{box-shadow:var(--sunk),inset 3px 0 0 #7fb6cf}
   .rung p{min-height:4.35em}
-  .rung .level{margin-top:auto;display:flex;align-items:center;gap:8px;font-size:9px;color:var(--dim);letter-spacing:.08em;text-transform:uppercase}
-  .rung .level span{flex:0 0 58px;white-space:nowrap}
-  .rung .pips{flex:1}
+  .branch .level{margin-top:auto;display:flex;align-items:center;gap:8px;font-size:9px;color:var(--dim);letter-spacing:.08em;text-transform:uppercase}
+  .branch .level span{flex:0 0 58px;white-space:nowrap}
+  .level .pips{flex:1}
   .rung .pips i.on{background:#7fb6cf}
 
   /* The resolved stat block on a mount's own tab. Two columns, fixed — it used
@@ -404,7 +404,7 @@ import { makeBackdrop, makeSprites } from '../../shared/backdrop.js';
 import { makeFit } from '../../shared/fit.js';
 import { glowDots, dim } from '../../shared/glow.js';
 import { makeFx } from '../../shared/fx.js';
-import { best, submit } from '../../shared/scores.js';
+import { best, submit, resultHtml } from '../../shared/scores.js';
 import { recordProgress } from '../../shared/unlocks.js';
 import { saveRun, loadRun, clearRun } from '../../shared/resume.js';
 import { makeAudio } from '../../shared/audio.js';
@@ -677,6 +677,7 @@ const pause = makeMenu({
   stage: $('stage'),
   host: document.querySelector('header'),
   audio,
+  effects: ['shake', 'numbers', 'haptics'],
   extra: settingsEl,
   title: 'Flak Battery',
   lore: 'They came down in one unbroken column. This is the last emplacement still firing.',
@@ -731,11 +732,7 @@ syncBest();
          a re-render of this screen cannot pay twice. */
       const rp = E.awardResearch(world);
       writeResearch(world.research);
-      const banked = rp > 0 ? ` · +${rp} research` : '';
-      showBanner('Battery Down',
-        (r.record ? `New best — ${world.score}, wave ${world.wave}`
-                  : `Score ${world.score} · Wave ${world.wave} · best ${r.best}`) + banked,
-        'Try again');
+      showBanner('Battery Down', resultHtml(r, world.score, `wave ${world.wave}`, rp > 0 ? `+${rp} research` : ''), 'Play again');
     }
     else if (world.shopOpen && !$('shop').classList.contains('on')) { saveNow(); openShop(); }
     sync();
@@ -966,7 +963,7 @@ function renderShop(bought) {
 
     const btn = document.createElement('button');
     btn.className = 'buy' + (gated ? ' gated' : (!maxed && !afford ? ' poor' : ''));
-    /* The price, and nothing else.
+    /* "Buy" and the price, worded like every other shop, and nothing else.
     
        It used to append the shortfall ("142 · −80"), which was well meant and
        cost more than it gave: the button is sized to its text, so the widest
@@ -974,7 +971,7 @@ function renderShop(bought) {
        its preview into an ellipsis. The scrap you hold is already on screen at
        the top of the panel, permanently, and "can't afford" is carried by the
        disabled styling. */
-    btn.textContent = gated ? 'Research' : maxed ? 'Max' : `${cost}`;
+    btn.textContent = gated ? 'Research' : maxed ? 'Complete' : `Buy · ${cost}`;
     btn.disabled = maxed || !afford;
     el.appendChild(btn);
     if (!gated) {
@@ -1152,13 +1149,11 @@ function renderBarrels(gun) {
     `<i class="${i < have ? 'on' : ''}"></i>`).join('');
   el.innerHTML =
     `<h3>Barrels</h3>` +
-    `<div class="pips">${dots}</div>` +
-    `<p>Rounds per volley, off this mount's heat.</p>`;
+    `<p>Rounds per volley, off this mount's heat.</p>` +
+    `<div class="level"><span>${have} of ${E.MAX_BARRELS}</span><div class="pips">${dots}</div></div>`;
   const btn = document.createElement('button');
   btn.className = 'buy' + (cost !== null && !afford ? ' poor' : '');
-  btn.textContent = cost === null ? 'Maxed'
-    : afford ? `Add Barrel · ${cost}`
-    : `${cost}`;
+  btn.textContent = cost === null ? 'Complete' : `Buy · ${cost}`;
   btn.disabled = cost === null || !afford;
   btn.addEventListener('click', () => {
     if (E.buyBarrel(world, shopTab)) { renderShop(); sync(); }
@@ -2290,7 +2285,7 @@ function sync() {
 function showBanner(h, p, btn) {
   $('banner').classList.remove('hide');
   $('banner').querySelector('h2').textContent = h;
-  $('hint').textContent = p;
+  $('hint').innerHTML = p;
   $('go').textContent = btn;
 }
 $('go').addEventListener('click', () => {

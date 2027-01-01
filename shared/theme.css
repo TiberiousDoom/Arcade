@@ -183,6 +183,7 @@ body:not(.scrolls) #stage{touch-action:none}
 #banner.hide{display:none}
 #banner h2{font-family:'Archivo Black',sans-serif;font-size:clamp(20px,5vw,34px);text-transform:uppercase;letter-spacing:-.02em}
 #banner p{font-size:12.5px;color:#b9c7ca;max-width:40ch;line-height:1.6}
+#banner .result b{color:var(--accent-hot)}
 #banner kbd{background:#1b2f36;border:1px solid #2c4650;padding:1px 5px;font:inherit;font-size:11px;color:var(--bone)}
 
 button{

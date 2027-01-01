@@ -1,6 +1,6 @@
 # STATUS
 
-Last updated: 2027-01-01 (v74 — research cards all match)
+Last updated: 2027-01-01 (v75 — the same words and layout in every game)
 
 ## Read this first
 
@@ -24,6 +24,22 @@ Serve the repo first — the shells use ES modules, so `file://` won't work:
 - **Choke Point** ([games/choke-point/choke-point.html](games/choke-point/choke-point.html)) — playable and complete, and **winnable**: grid tower-defense, four tower classes (node/breaker/coil, plus Sever earned on Medium) that level themselves from combat XP, a persistent per-class armory of six tracks, five circuits and three difficulties all earned by winning, components economy, core integrity, per-tower targeting priority, lossless rotation. Tap or drag to build; tap or drag a built tower to move it.  Verified in a browser (build/economy, wave spawn+clear, kills, leaks→game over, score persistence, transpose rotation + pause, upgrade popup, audio mute), and played on a phone each round — touch build/move and the portrait transpose are the primary path.
 
 **All tests pass** — run them with `node --test games/*/engine.test.js shared/*.test.js` (logic) and `node --test games/*/render-test.mjs games/*/resume-test.mjs shared/*-test.mjs` (shells and cabinets, after `npm install --no-save jsdom canvas`). The counts move every build, so they are in each build's notes rather than here.
+
+## v75 — The same words and layout in every game (2027-01-01)
+
+Asked for after v74: look over all seven games for the same kind of mismatch. Menus and wording only; no rule or number changed.
+
+- **Menus show only the effect switches that work in that game** (`effects` on `makeMenu`). Four games had been offering switches that did nothing. On an iPhone, which has no vibration, Choke Point, Hull Breach and Feedline show no Effects box at all.
+- **How to play comes before the settings** in every menu.
+- **Shops share their words**: "Buy · 40", "Complete" when finished, and "Upgrade" for the shop between rounds. Hull Breach's cards use the research card's order. The armory stays a table, with the price alone in each cell.
+- **End screens share one line** (`resultHtml` in `shared/scores.js`): score, how far you got, then "New best" or the best. Every button says "Play again".
+- **Hull Breach's level picker** shows locked levels dimmed and has a full-width Back.
+- Choke Point's help no longer explains the wave button twice, its settings have a heading, and 4 on a keyboard picks Sever.
+- Feedline's Swipe / D-pad choice is two keys.
+
+Seen and left alone: the "Resume run?" panel words its line differently in Choke Point, and Flak Battery's start hint changes order after declining a resume.
+
+New tests: `shared/menu.test.js` (each game's switches against what its source reads, and the end screen words) and `shared/menu-test.mjs` (the real menus).
 
 ## v74 — Research cards all match (2027-01-01)
 

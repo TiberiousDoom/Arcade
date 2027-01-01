@@ -24,7 +24,15 @@
      the shared menu via its `extra` slot */
   /* `.menuSettings` itself now lives in shared/theme.css — Flak Battery grew
      a settings block too, and both were styling it identically. */
-  .modeRow{display:flex;gap:16px}
+  /* one key each, the one in use pressed in and lit like every other switch */
+  .modeRow{display:flex;gap:10px}
+  .modeRow label{position:relative;flex:1}
+  .modeRow input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+  .modeRow span{flex:1;display:flex;align-items:center;justify-content:center;min-height:48px;
+    border-radius:var(--btn-radius);background:var(--steel);box-shadow:var(--key);
+    font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+  .modeRow input:checked + span{background:#14252f;color:var(--accent-hot);box-shadow:var(--key-down),inset 0 -2px 0 var(--accent)}
+  .modeRow input:focus-visible + span{outline:2px solid var(--bone);outline-offset:2px}
 
   /* on-screen d-pad, shown only in dpad input mode */
   /* In normal flow below the board, not absolutely positioned over it.
@@ -101,7 +109,7 @@ import * as E from './engine.js';
 import { makeFit } from '../../shared/fit.js';
 import { makeFx } from '../../shared/fx.js';
 import { glowStroke, glowDot, inkDot, fadeFrame, scanlines, GLOW_PASSES_CHEAP } from '../../shared/glow.js';
-import { best, submit } from '../../shared/scores.js';
+import { best, submit, resultHtml } from '../../shared/scores.js';
 import { recordProgress } from '../../shared/unlocks.js';
 import { makeAudio } from '../../shared/audio.js';
 import { makeMenu } from '../../shared/menu.js';
@@ -360,8 +368,8 @@ settingsEl.innerHTML = `
     <input type="range" id="sensRange" min="0" max="100" step="1" value="${swipeSens}">
   </label>
   <div class="modeRow">
-    <label><input type="radio" name="inputMode" value="swipe"> Swipe</label>
-    <label><input type="radio" name="inputMode" value="dpad"> D-pad</label>
+    <label><input type="radio" name="inputMode" value="swipe"><span>Swipe</span></label>
+    <label><input type="radio" name="inputMode" value="dpad"><span>D-pad</span></label>
   </div>
 `;
 settingsEl.querySelector('#sensRange').addEventListener('input', e => {
@@ -383,6 +391,7 @@ const pause = makeMenu({
   stage: $('stage'),
   host: document.querySelector('header'),
   audio,
+  effects: [],
   extra: settingsEl,
   title: 'Feedline',
   lore: 'Every world it touched became a part of it, and it does not stop.',
@@ -412,15 +421,11 @@ function frame(now) {
     syncBest();
     if (world.won) {
       clearBank(); bank = null;      // nothing left to resume toward
-      showBanner('Board Cleared', `You filled the grid. Score <b style="color:var(--brass)">${world.score}</b>.`, 'Play again');
+      showBanner('Board Cleared', 'You filled the grid.<br>' + resultHtml(r, world.score, `length ${world.wire.length}`), 'Play again');
       hideExtraButtons();
       $('go').after(quitBtn);
     } else {
-      showBanner('Game Over',
-        r.record
-          ? `New best — <b style="color:var(--brass)">${world.score}</b>, length ${world.wire.length}`
-          : `Score <b style="color:var(--brass)">${world.score}</b> · length ${world.wire.length} · best ${r.best}`,
-        'Play again');
+      showBanner('Game Over', resultHtml(r, world.score, `length ${world.wire.length}`), 'Play again');
       showLossButtons();
     }
   }

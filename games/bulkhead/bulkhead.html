@@ -60,7 +60,7 @@ import { makeFit } from '../../shared/fit.js';
 import { makeFx } from '../../shared/fx.js';
 import { makeBackdrop } from '../../shared/backdrop.js';
 import { glowStroke, glowDot, GLOW_PASSES_CHEAP } from '../../shared/glow.js';
-import { best, submit } from '../../shared/scores.js';
+import { best, submit, resultHtml } from '../../shared/scores.js';
 import { makeAudio } from '../../shared/audio.js';
 import { makeMenu } from '../../shared/menu.js';
 import { buzz, prefs } from '../../shared/prefs.js';
@@ -230,6 +230,7 @@ const pause = makeMenu({
   stage: $('stage'),
   host: document.querySelector('header'),
   audio,
+  effects: ['shake', 'numbers', 'haptics'],
   title: 'Bulkhead',
   lore: 'The hull is open to the sea. Close it one section at a time.',
   rows: [
@@ -305,11 +306,7 @@ function onOver() {
   fingers.clear();
   const r = submit(GAME_ID, world.score, `Depth ${world.depth}`);
   syncBest();
-  const score = `<b style="color:var(--accent)">${world.score}</b>`;
-  showBanner(floodedAt === world.placed ? 'The sea is in' : 'The hull is full',
-    r.record ? `New best: ${score}, at depth ${world.depth}`
-      : `Score ${score} · depth ${world.depth} · best ${r.best}`,
-    'Play again');
+  showBanner(floodedAt === world.placed ? 'The sea is in' : 'The hull is full', resultHtml(r, world.score, `depth ${world.depth}`), 'Play again');
 }
 
 function syncBest() {

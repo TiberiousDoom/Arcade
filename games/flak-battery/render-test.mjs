@@ -556,13 +556,11 @@ test('research is bought on the research tab and gates the deep tiers', async ()
   renderTab(0);
   const again = [...doc.querySelectorAll('#branches .branch')]
     .find(el => /^Calibre$/.test(el.querySelector('h3')?.textContent || ''));
-  /* The buy button carries the bare price now rather than "Buy · 142" — nine of
-     those rows is a lot of words for nine numbers. So the check is the state,
-     not the wording: it must no longer say "Research", and it must be tappable. */
+  // no longer "Research", tappable, and worded like every other shop
   const buyBtn = again.querySelector('button');
   assert.doesNotMatch(buyBtn.textContent, /research/i, 'no longer gated behind research');
   assert.equal(buyBtn.disabled, false, 'tier 4 is for sale now');
-  assert.match(buyBtn.textContent, /\d/, 'and it says what it costs');
+  assert.match(buyBtn.textContent, /^Buy · \d+$/, 'and it says what it costs');
   assert.deepEqual(g.errors, [], 'the research tab threw');
 });
 

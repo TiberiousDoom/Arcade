@@ -19,8 +19,9 @@ duplicated it (not designed up front — see [docs/DECISIONS.md](../docs/DECISIO
 - **[audio.js](audio.js)** — `makeAudio()` synthesizes all sound effects with
   WebAudio (no files). Guarded against no-AudioContext environments and
   remembers mute in localStorage; the mute *button* now lives in `menu.js`.
-- **[scores.js](scores.js)** — `best()` / `submit()` for local personal bests.
-- **[menu.js](menu.js)** — `makeMenu({ stage, audio, title, rows, notes, lore, onLevels })`,
+- **[scores.js](scores.js)** — `best()` / `submit()` for local personal bests, and
+  `resultHtml()`, which words every game's end screen.
+- **[menu.js](menu.js)** — `makeMenu({ stage, audio, title, rows, notes, lore, onLevels, extra, effects })`,
   the single corner button + panel every game uses for pause, mute, and
   instructions. Replaced three separate always-visible buttons (`pause.js`,
   `help.js`, and `audio.js`'s old `mountAudioToggle`) that overlapped tappable

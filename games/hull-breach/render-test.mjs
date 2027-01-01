@@ -110,6 +110,35 @@ test('a press inside the menu is left to the menu', async () => {
   const doc = g.window.document;
   doc.getElementById('menuBtn').click();
   const press = new g.window.MouseEvent('pointerdown', { bubbles: true, cancelable: true });
-  doc.getElementById('prefShake').dispatchEvent(press);
+  doc.getElementById('menuMute').dispatchEvent(press);
   assert.equal(press.defaultPrevented, false);
+});
+
+test('the level picker shows what is still locked, and only opens what is not', async () => {
+  for (const [top, shown] of [[1, 20], [7, 20], [20, 25], [23, 25]]) {
+    const g = await bootAndStart(SHELL, { storage: { 'arcade:maxlevel:hull-breach': String(top) } });
+    const doc = g.window.document;
+    doc.getElementById('levelsBtn').click();
+    const tiles = [...doc.querySelectorAll('.levelTile')];
+    assert.equal(tiles.length, shown, `at level ${top}`);
+    assert.equal(tiles.filter(b => !b.disabled).length, top);
+    assert.ok(tiles.at(-1).disabled, 'there is always a next one to reach');
+    tiles.at(-1).click();
+    assert.equal(g.world.level, 1, 'a locked tile does nothing');
+    tiles[top - 1].click();
+    assert.equal(g.world.level, top);
+    assert.deepEqual(g.errors, []);
+  }
+});
+
+test('shop cards word a price and a finished upgrade like every other shop', async () => {
+  const g = await bootAndStart(SHELL);
+  const { world, E } = g, doc = g.window.document;
+  const [first] = E.BRANCHES;
+  world.upgrades[first] = E.maxTier(first);
+  world.salvage = 0; world.levelClear = true;
+  g.frame(1000); g.frame(1016);
+  const words = [...doc.querySelectorAll('#branches .buy')].map(b => b.textContent);
+  assert.equal(words[0], 'Complete');
+  for (const w of words.slice(1)) assert.match(w, /^Buy · \d+$/);
 });

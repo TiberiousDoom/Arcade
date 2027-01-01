@@ -12,56 +12,54 @@
 import { BUILD_LABEL } from './version.js';
 import { prefs, set as setPref, hasHaptics } from './prefs.js';
 
-/* The effects block every game gets, built here rather than passed in as
-   `extra`: these settings mean the same thing in all four games, and a
-   per-shell copy would be four chances to drift.
+/* The effects block, built here rather than passed in as `extra`: a switch
+   means the same thing in every game, and a per-shell copy would drift.
+
+   Each shell names the effects it really has, and only those are shown. Until
+   v75 every game got all three, so four games offered switches that did
+   nothing. `shared/menu.test.js` checks each list against the shell's source.
+   Vibration is left out too where the device has no motor (all of iOS Safari),
+   and a game left with nothing gets no block at all.
 
    `prefers-reduced-motion` already suppresses motion wholesale — this is for
    the player who wants the game to move and just doesn't want the screen
-   thrown around. The haptics row is omitted entirely where the device has no
-   vibration motor (all of iOS Safari), since a switch that cannot do anything
-   is worse than no switch. */
-function effectsSettings() {
+   thrown around. */
+function effectsSettings(effects) {
   const el = document.createElement('div');
   el.className = 'menuSettings';
   el.innerHTML = '<h3>Effects</h3>';
 
-  const shakeRow = document.createElement('label');
-  shakeRow.innerHTML = '<span>Screen shake</span>';
-  const shakeSel = document.createElement('select');
-  shakeSel.id = 'prefShake';
-  for (const [value, label] of [[1, 'Full'], [0.5, 'Reduced'], [0, 'Off']]) {
-    const opt = document.createElement('option');
-    opt.value = String(value);
-    opt.textContent = label;
-    opt.selected = prefs.shake === value;
-    shakeSel.append(opt);
+  const toggle = (id, key, label) => {
+    const row = document.createElement('label');
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.id = id;
+    box.checked = prefs[key];
+    box.addEventListener('change', () => setPref(key, box.checked));
+    row.append(box, Object.assign(document.createElement('span'), { textContent: label }));
+    el.append(row);
+  };
+
+  if (effects.includes('shake')) {
+    const row = document.createElement('label');
+    row.innerHTML = '<span>Screen shake</span>';
+    const sel = document.createElement('select');
+    sel.id = 'prefShake';
+    for (const [value, label] of [[1, 'Full'], [0.5, 'Reduced'], [0, 'Off']]) {
+      const opt = document.createElement('option');
+      opt.value = String(value);
+      opt.textContent = label;
+      opt.selected = prefs.shake === value;
+      sel.append(opt);
+    }
+    sel.addEventListener('change', () => setPref('shake', Number(sel.value)));
+    row.append(sel);
+    el.append(row);
   }
-  shakeSel.addEventListener('change', () => setPref('shake', Number(shakeSel.value)));
-  shakeRow.append(shakeSel);
+  if (effects.includes('numbers')) toggle('prefNumbers', 'numbers', 'Damage numbers');
+  if (effects.includes('haptics') && hasHaptics) toggle('prefHaptics', 'haptics', 'Vibration');
 
-  const numbersRow = document.createElement('label');
-  const numbersBox = document.createElement('input');
-  numbersBox.type = 'checkbox';
-  numbersBox.id = 'prefNumbers';
-  numbersBox.checked = prefs.numbers;
-  numbersBox.addEventListener('change', () => setPref('numbers', numbersBox.checked));
-  numbersRow.append(numbersBox, Object.assign(document.createElement('span'), { textContent: 'Damage numbers' }));
-
-  el.append(shakeRow, numbersRow);
-
-  if (hasHaptics) {
-    const hapticRow = document.createElement('label');
-    const hapticBox = document.createElement('input');
-    hapticBox.type = 'checkbox';
-    hapticBox.id = 'prefHaptics';
-    hapticBox.checked = prefs.haptics;
-    hapticBox.addEventListener('change', () => setPref('haptics', hapticBox.checked));
-    hapticRow.append(hapticBox, Object.assign(document.createElement('span'), { textContent: 'Vibration' }));
-    el.append(hapticRow);
-  }
-
-  return el;
+  return el.querySelector('label') ? el : null;
 }
 
 /**
@@ -76,7 +74,8 @@ function effectsSettings() {
  *                 this instead of resuming when tapped (Hull Breach only)
  * @param extra    optional — an HTMLElement of game-specific settings
  *                 (Feedline's sensitivity slider and input-mode choice),
- *                 inserted between the action row and the controls table
+ *                 shown last, under the instructions and the effects
+ * @param effects  which of 'shake', 'numbers', 'haptics' this game has
  * @param host     where the *button* is mounted; defaults to `stage`. The
  *                 panel always stays in `stage` regardless — it is
  *                 `position:absolute; inset:0` and needs the stage's
@@ -84,7 +83,7 @@ function effectsSettings() {
  *                 the header, so the button stops floating over the playfield
  *                 and eating taps meant for the game.
  */
-export function makeMenu({ stage, audio, title, rows = [], notes = [], lore = '', onLevels, extra, host }) {
+export function makeMenu({ stage, audio, title, rows = [], notes = [], lore = '', onLevels, extra, effects = [], host }) {
   const btn = document.createElement('button');
   btn.id = 'menuBtn';
   btn.type = 'button';
@@ -129,13 +128,15 @@ export function makeMenu({ stage, audio, title, rows = [], notes = [], lore = ''
     `<h2>${title}</h2>` +
     (lore ? `<p class="lore">${lore}</p>` : '');
   panel.appendChild(actions);
-  panel.appendChild(effectsSettings());
-  if (extra) panel.appendChild(extra);
+  // how to play comes before the settings: it is what a new player opens this for
   panel.insertAdjacentHTML('beforeend',
     `<dl>${rows.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join('')}</dl>` +
-    (notes.length ? `<ul>${notes.map(n => `<li>${n}</li>`).join('')}</ul>` : '') +
-    // which build this is — a diagnostic, not something a player needs while playing
-    `<p class="build">${BUILD_LABEL}</p>`);
+    (notes.length ? `<ul>${notes.map(n => `<li>${n}</li>`).join('')}</ul>` : ''));
+  const fx = effectsSettings(effects);
+  if (fx) panel.appendChild(fx);
+  if (extra) panel.appendChild(extra);
+  // which build this is — a diagnostic, not something a player needs while playing
+  panel.insertAdjacentHTML('beforeend', `<p class="build">${BUILD_LABEL}</p>`);
 
   (host || stage).append(btn);
   stage.append(panel);
